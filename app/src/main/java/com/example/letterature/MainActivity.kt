@@ -1,20 +1,852 @@
 package com.example.letterature
 
+import android.Manifest
+import android.bluetooth.BluetoothAdapter
+import android.bluetooth.BluetoothDevice
+import android.bluetooth.BluetoothManager
+import android.content.Context
+import android.content.Intent
+import android.content.pm.PackageManager
+import android.os.Build
 import android.os.Bundle
+import android.widget.Button
+import android.widget.EditText
+import android.widget.LinearLayout
+import android.widget.ScrollView
+import android.widget.TextView
+import android.widget.Toast
 import androidx.activity.enableEdgeToEdge
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.app.AppCompatActivity
+import androidx.core.content.ContextCompat
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
+import androidx.lifecycle.lifecycleScope
+import com.example.letterature.bluetooth.BluetoothConnectionManager
+import com.example.letterature.bluetooth.BluetoothDiscoveryManager
+import com.example.letterature.data.local.LetterDao
+import com.example.letterature.data.local.LetterDatabase
+import com.example.letterature.data.local.LetterEntity
+import com.example.letterature.model.Letter
+import com.example.letterature.model.LetterProtocol
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import java.util.UUID
 
 class MainActivity : AppCompatActivity() {
+
+    private lateinit var discoveryManager: BluetoothDiscoveryManager
+    private lateinit var connectionManager: BluetoothConnectionManager
+    private lateinit var letterDao: LetterDao
+
+    private lateinit var pairedDevicesText: TextView
+    private lateinit var deviceListText: TextView
+    private lateinit var connectionStatusText: TextView
+
+    private lateinit var messageInput: EditText
+    private lateinit var receivedMessagesText: TextView
+
+    private val foundDevices = mutableSetOf<String>()
+
+    private var selectedDevice: BluetoothDevice? = null
+    private var isConnecting = false
+
+    private val enableBluetoothLauncher =
+        registerForActivityResult(
+            ActivityResultContracts.StartActivityForResult()
+        ) {
+            checkBluetoothStatus(false)
+            displayPairedDevices()
+        }
+
+    private val permissionLauncher =
+        registerForActivityResult(
+            ActivityResultContracts.RequestMultiplePermissions()
+        ) { permissions ->
+
+            if (permissions.values.all { it }) {
+                checkBluetoothStatus()
+                displayPairedDevices()
+            } else {
+                Toast.makeText(
+                    this,
+                    "Bluetooth permissions are required.",
+                    Toast.LENGTH_LONG
+                ).show()
+            }
+        }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+
         enableEdgeToEdge()
         setContentView(R.layout.activity_main)
-        ViewCompat.setOnApplyWindowInsetsListener(findViewById(R.id.main)) { v, insets ->
-            val systemBars = insets.getInsets(WindowInsetsCompat.Type.systemBars())
-            v.setPadding(systemBars.left, systemBars.top, systemBars.right, systemBars.bottom)
+
+        ViewCompat.setOnApplyWindowInsetsListener(
+            findViewById(R.id.main)
+        ) { v, insets ->
+
+            val systemBars = insets.getInsets(
+                WindowInsetsCompat.Type.systemBars()
+            )
+
+            v.setPadding(
+                systemBars.left,
+                systemBars.top,
+                systemBars.right,
+                systemBars.bottom
+            )
+
             insets
         }
+
+        discoveryManager = BluetoothDiscoveryManager(this)
+        connectionManager = BluetoothConnectionManager(this)
+
+        letterDao = LetterDatabase.getDatabase(this).letterDao()
+
+        setupBluetoothUI()
+        setupDeviceReceiver()
+
+        checkBluetoothAvailability()
+        requestBluetoothPermissions()
+    }
+
+    // Save a sent or received letter in Room Database.
+    private fun saveLetter(
+        letter: Letter,
+        isReceived: Boolean
+    ) {
+        lifecycleScope.launch {
+
+            try {
+                val entity = LetterEntity(
+                    id = letter.id,
+                    senderName = letter.senderName,
+                    recipientName = letter.recipientName,
+                    message = letter.message,
+                    stationeryId = letter.stationeryId,
+                    createdAt = letter.createdAt,
+                    isReceived = isReceived
+                )
+
+                withContext(Dispatchers.IO) {
+                    letterDao.insertLetter(entity)
+                }
+
+                val type = if (isReceived) {
+                    "Received"
+                } else {
+                    "Sent"
+                }
+
+                appendMessage(
+                    "💾 $type letter saved locally."
+                )
+
+            } catch (e: Exception) {
+
+                appendMessage(
+                    "Unable to save letter locally."
+                )
+
+                Toast.makeText(
+                    this@MainActivity,
+                    "Letter storage failed: ${e.message}",
+                    Toast.LENGTH_LONG
+                ).show()
+            }
+        }
+    }
+
+    // Creates the temporary Bluetooth testing interface.
+    private fun setupBluetoothUI() {
+
+        val root = findViewById<android.view.ViewGroup>(R.id.main)
+
+        val scrollView = ScrollView(this)
+
+        val container = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(32, 32, 32, 32)
+        }
+
+        val title = TextView(this).apply {
+            text = "LETTERature Bluetooth Testing"
+            textSize = 22f
+        }
+
+        val pairedTitle = TextView(this).apply {
+            text = "Paired Devices"
+            textSize = 18f
+            setPadding(0, 32, 0, 8)
+        }
+
+        pairedDevicesText = TextView(this).apply {
+            text = "Checking paired devices..."
+            textSize = 16f
+        }
+
+        val refreshButton = Button(this).apply {
+            text = "Refresh Paired Devices"
+
+            setOnClickListener {
+                displayPairedDevices()
+            }
+        }
+
+        val nearbyTitle = TextView(this).apply {
+            text = "Nearby Devices"
+            textSize = 18f
+            setPadding(0, 32, 0, 8)
+        }
+
+        val scanButton = Button(this).apply {
+            text = "Scan Nearby Devices"
+
+            setOnClickListener {
+                foundDevices.clear()
+
+                deviceListText.text =
+                    "Searching for devices..."
+
+                val started = discoveryManager.startDiscovery()
+
+                if (!started) {
+                    deviceListText.text =
+                        "Unable to scan. Check Bluetooth and permissions."
+                }
+            }
+        }
+
+        deviceListText = TextView(this).apply {
+            text = "No nearby devices found yet."
+            textSize = 16f
+        }
+
+        val connectionTitle = TextView(this).apply {
+            text = "Bluetooth Connection"
+            textSize = 18f
+            setPadding(0, 32, 0, 8)
+        }
+
+        connectionStatusText = TextView(this).apply {
+            text = "Status: Not connected"
+            textSize = 16f
+            setPadding(0, 8, 0, 16)
+        }
+
+        val listenButton = Button(this).apply {
+            text = "Start Listening"
+
+            setOnClickListener {
+
+                if (connectionManager.isConnected()) {
+                    connectionStatusText.text =
+                        "Status: Already connected"
+                    return@setOnClickListener
+                }
+
+                discoveryManager.stopDiscovery()
+
+                connectionStatusText.text =
+                    "Status: Waiting for connection..."
+
+                connectionManager.startServer(
+                    onConnected = {
+                        runOnUiThread {
+                            isConnecting = false
+
+                            connectionStatusText.text =
+                                "Status: Connected! (Receiver)"
+
+                            startReceivingMessages()
+                        }
+                    },
+
+                    onError = { error ->
+                        runOnUiThread {
+                            connectionStatusText.text =
+                                "Status: $error"
+                        }
+                    }
+                )
+            }
+        }
+
+        val connectButton = Button(this).apply {
+            text = "Connect to Paired Device"
+
+            setOnClickListener {
+                showPairedDeviceDialog()
+            }
+        }
+
+        val disconnectButton = Button(this).apply {
+            text = "Disconnect"
+
+            setOnClickListener {
+                connectionManager.disconnect()
+
+                isConnecting = false
+
+                connectionStatusText.text =
+                    "Status: Disconnected"
+            }
+        }
+
+        val messageTitle = TextView(this).apply {
+            text = "Bluetooth Message Testing"
+            textSize = 18f
+            setPadding(0, 32, 0, 8)
+        }
+
+        messageInput = EditText(this).apply {
+            hint = "Type a test message..."
+            setSingleLine(true)
+        }
+
+        val sendButton = Button(this).apply {
+            text = "Send Message"
+
+            setOnClickListener {
+                sendTestMessage()
+            }
+        }
+
+        val sendLetterButton = Button(this).apply {
+            text = "Send Test Letter 💌"
+
+            setOnClickListener {
+                sendTestLetter()
+            }
+        }
+
+        val receivedTitle = TextView(this).apply {
+            text = "Message History"
+            textSize = 18f
+            setPadding(0, 24, 0, 8)
+        }
+
+        receivedMessagesText = TextView(this).apply {
+            text = "No messages yet."
+            textSize = 16f
+        }
+
+        container.addView(title)
+
+        container.addView(pairedTitle)
+        container.addView(pairedDevicesText)
+        container.addView(refreshButton)
+
+        container.addView(nearbyTitle)
+        container.addView(scanButton)
+        container.addView(deviceListText)
+
+        container.addView(connectionTitle)
+        container.addView(connectionStatusText)
+        container.addView(listenButton)
+        container.addView(connectButton)
+        container.addView(disconnectButton)
+
+        container.addView(messageTitle)
+        container.addView(messageInput)
+        container.addView(sendButton)
+        container.addView(sendLetterButton)
+
+        container.addView(receivedTitle)
+        container.addView(receivedMessagesText)
+
+        scrollView.addView(container)
+        root.addView(scrollView)
+    }
+
+    // Sends an ordinary text message.
+    private fun sendTestMessage() {
+
+        val message = messageInput.text.toString().trim()
+
+        if (message.isEmpty()) {
+            Toast.makeText(
+                this,
+                "Please enter a message.",
+                Toast.LENGTH_SHORT
+            ).show()
+            return
+        }
+
+        if (!connectionManager.isConnected()) {
+            Toast.makeText(
+                this,
+                "Connect to a Bluetooth device first.",
+                Toast.LENGTH_SHORT
+            ).show()
+            return
+        }
+
+        connectionManager.sendMessage(
+            message = message,
+
+            onSent = {
+                runOnUiThread {
+                    appendMessage("You: $message")
+                    messageInput.text.clear()
+                }
+            },
+
+            onError = { error ->
+                runOnUiThread {
+                    Toast.makeText(
+                        this,
+                        error,
+                        Toast.LENGTH_LONG
+                    ).show()
+                }
+            }
+        )
+    }
+
+    // Creates, sends, and saves a digital letter.
+    private fun sendTestLetter() {
+
+        if (!connectionManager.isConnected()) {
+            Toast.makeText(
+                this,
+                "Connect to a Bluetooth device first.",
+                Toast.LENGTH_SHORT
+            ).show()
+            return
+        }
+
+        val letter = Letter(
+            id = UUID.randomUUID().toString(),
+            senderName = "Ana",
+            recipientName = "Mia",
+            message = "Hello from LETTERature! 💌",
+            stationeryId = "floral-01"
+        )
+
+        val encodedLetter = LetterProtocol.encode(letter)
+
+        connectionManager.sendMessage(
+            message = encodedLetter,
+
+            onSent = {
+                runOnUiThread {
+                    appendMessage(
+                        "💌 Letter Sent\n" +
+                                "To: ${letter.recipientName}\n" +
+                                "From: ${letter.senderName}\n" +
+                                "Message: ${letter.message}\n" +
+                                "Stationery: ${letter.stationeryId}\n" +
+                                "Letter ID: ${letter.id}"
+                    )
+
+                    // NEW: Save successfully sent letter.
+                    saveLetter(
+                        letter = letter,
+                        isReceived = false
+                    )
+
+                    Toast.makeText(
+                        this,
+                        "Test letter sent!",
+                        Toast.LENGTH_SHORT
+                    ).show()
+                }
+            },
+
+            onError = { error ->
+                runOnUiThread {
+                    Toast.makeText(
+                        this,
+                        error,
+                        Toast.LENGTH_LONG
+                    ).show()
+                }
+            }
+        )
+    }
+
+    // Receives messages and automatically saves valid letters.
+    private fun startReceivingMessages() {
+
+        connectionManager.startReceiving(
+            onMessageReceived = { message ->
+                runOnUiThread {
+
+                    val letter = LetterProtocol.decode(message)
+
+                    if (letter != null) {
+
+                        appendMessage(
+                            "💌 Letter Received\n" +
+                                    "From: ${letter.senderName}\n" +
+                                    "To: ${letter.recipientName}\n" +
+                                    "Message: ${letter.message}\n" +
+                                    "Stationery: ${letter.stationeryId}\n" +
+                                    "Letter ID: ${letter.id}"
+                        )
+
+                        // NEW: Save valid received letter.
+                        saveLetter(
+                            letter = letter,
+                            isReceived = true
+                        )
+
+                    } else if (
+                        message.startsWith("LETTERATURE_LETTER:")
+                    ) {
+
+                        appendMessage(
+                            "Received an invalid digital letter."
+                        )
+
+                    } else {
+
+                        appendMessage("Received: $message")
+                    }
+                }
+            },
+
+            onDisconnected = {
+                runOnUiThread {
+                    isConnecting = false
+
+                    connectionStatusText.text =
+                        "Status: Disconnected"
+
+                    Toast.makeText(
+                        this,
+                        "The other device disconnected.",
+                        Toast.LENGTH_SHORT
+                    ).show()
+                }
+            },
+
+            onError = { error ->
+                runOnUiThread {
+                    isConnecting = false
+
+                    connectionStatusText.text =
+                        "Status: Disconnected"
+
+                    Toast.makeText(
+                        this,
+                        error,
+                        Toast.LENGTH_LONG
+                    ).show()
+                }
+            }
+        )
+    }
+
+    private fun appendMessage(message: String) {
+
+        if (
+            receivedMessagesText.text.toString() ==
+            "No messages yet."
+        ) {
+            receivedMessagesText.text = message
+        } else {
+            receivedMessagesText.append("\n\n$message")
+        }
+    }
+
+    @Suppress("MissingPermission")
+    private fun displayPairedDevices() {
+
+        if (!hasConnectPermission()) {
+            pairedDevicesText.text =
+                "Bluetooth permission is required."
+            return
+        }
+
+        val pairedDevices =
+            discoveryManager.getPairedDevices().toList()
+
+        if (pairedDevices.isEmpty()) {
+            pairedDevicesText.text =
+                "No paired Bluetooth devices found."
+
+            selectedDevice = null
+            return
+        }
+
+        val deviceNames = pairedDevices.mapIndexed { index, device ->
+            "${index + 1}. ${device.name ?: "Unknown Device"}"
+        }
+
+        pairedDevicesText.text =
+            deviceNames.joinToString("\n")
+
+        selectedDevice = null
+    }
+
+    @Suppress("MissingPermission")
+    private fun showPairedDeviceDialog() {
+
+        if (!hasConnectPermission()) {
+            Toast.makeText(
+                this,
+                "Bluetooth permission is required.",
+                Toast.LENGTH_SHORT
+            ).show()
+            return
+        }
+
+        if (isConnecting) {
+            Toast.makeText(
+                this,
+                "A connection attempt is already in progress.",
+                Toast.LENGTH_SHORT
+            ).show()
+            return
+        }
+
+        if (connectionManager.isConnected()) {
+            Toast.makeText(
+                this,
+                "Already connected. Disconnect first.",
+                Toast.LENGTH_SHORT
+            ).show()
+            return
+        }
+
+        val pairedDevices =
+            discoveryManager.getPairedDevices().toList()
+
+        if (pairedDevices.isEmpty()) {
+            Toast.makeText(
+                this,
+                "No paired devices found.",
+                Toast.LENGTH_SHORT
+            ).show()
+            return
+        }
+
+        val deviceNames = pairedDevices.map { device ->
+            device.name ?: "Unknown Device"
+        }.toTypedArray()
+
+        AlertDialog.Builder(this)
+            .setTitle("Select Bluetooth Device")
+            .setItems(deviceNames) { _, which ->
+
+                selectedDevice = pairedDevices[which]
+
+                val deviceName =
+                    selectedDevice?.name ?: "Unknown Device"
+
+                connectionStatusText.text =
+                    "Selected device: $deviceName"
+
+                Toast.makeText(
+                    this,
+                    "Selected: $deviceName",
+                    Toast.LENGTH_SHORT
+                ).show()
+
+                connectToSelectedDevice()
+            }
+            .setNegativeButton("Cancel", null)
+            .show()
+    }
+
+    private fun connectToSelectedDevice() {
+
+        val device = selectedDevice
+
+        if (device == null) {
+            Toast.makeText(
+                this,
+                "Please select a Bluetooth device first.",
+                Toast.LENGTH_SHORT
+            ).show()
+            return
+        }
+
+        if (isConnecting) return
+
+        if (connectionManager.isConnected()) {
+            connectionStatusText.text =
+                "Status: Already connected"
+            return
+        }
+
+        discoveryManager.stopDiscovery()
+
+        isConnecting = true
+
+        connectionStatusText.text =
+            "Status: Connecting..."
+
+        connectionManager.connectToDevice(
+            device = device,
+
+            onConnected = {
+                runOnUiThread {
+                    isConnecting = false
+
+                    connectionStatusText.text =
+                        "Status: Connected! (Sender)"
+
+                    startReceivingMessages()
+                }
+            },
+
+            onError = { error ->
+                runOnUiThread {
+                    isConnecting = false
+
+                    connectionStatusText.text =
+                        "Status: $error"
+                }
+            }
+        )
+    }
+
+    private fun setupDeviceReceiver() {
+
+        discoveryManager.registerReceiver(
+            onDeviceFound = { device ->
+                displayDiscoveredDevice(device)
+            },
+
+            onDiscoveryFinished = {
+                if (foundDevices.isEmpty()) {
+                    deviceListText.text =
+                        "No nearby devices found."
+                } else {
+                    Toast.makeText(
+                        this,
+                        "Bluetooth scan completed!",
+                        Toast.LENGTH_SHORT
+                    ).show()
+                }
+            }
+        )
+    }
+
+    @Suppress("MissingPermission")
+    private fun displayDiscoveredDevice(device: BluetoothDevice) {
+
+        if (!hasConnectPermission()) return
+
+        val name = device.name ?: "Unknown Device"
+        val address = device.address
+
+        if (foundDevices.add(address)) {
+
+            val entry = "$name\n$address"
+
+            if (foundDevices.size == 1) {
+                deviceListText.text = entry
+            } else {
+                deviceListText.append("\n\n$entry")
+            }
+        }
+    }
+
+    private fun hasConnectPermission(): Boolean {
+
+        return Build.VERSION.SDK_INT < Build.VERSION_CODES.S ||
+                ContextCompat.checkSelfPermission(
+                    this,
+                    Manifest.permission.BLUETOOTH_CONNECT
+                ) == PackageManager.PERMISSION_GRANTED
+    }
+
+    private fun checkBluetoothAvailability() {
+
+        val bluetoothManager =
+            getSystemService(
+                Context.BLUETOOTH_SERVICE
+            ) as BluetoothManager
+
+        val adapter = bluetoothManager.adapter
+
+        val message = if (adapter == null) {
+            "Bluetooth is not supported."
+        } else {
+            "Bluetooth is supported!"
+        }
+
+        Toast.makeText(
+            this,
+            message,
+            Toast.LENGTH_SHORT
+        ).show()
+    }
+
+    private fun requestBluetoothPermissions() {
+
+        val requiredPermissions =
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                arrayOf(
+                    Manifest.permission.BLUETOOTH_SCAN,
+                    Manifest.permission.BLUETOOTH_CONNECT,
+                    Manifest.permission.BLUETOOTH_ADVERTISE
+                )
+            } else {
+                arrayOf(
+                    Manifest.permission.ACCESS_FINE_LOCATION
+                )
+            }
+
+        val missingPermissions = requiredPermissions.filter {
+            ContextCompat.checkSelfPermission(
+                this,
+                it
+            ) != PackageManager.PERMISSION_GRANTED
+        }
+
+        if (missingPermissions.isNotEmpty()) {
+            permissionLauncher.launch(
+                missingPermissions.toTypedArray()
+            )
+        } else {
+            checkBluetoothStatus()
+            displayPairedDevices()
+        }
+    }
+
+    @Suppress("MissingPermission")
+    private fun checkBluetoothStatus(
+        showEnableDialog: Boolean = true
+    ) {
+
+        val bluetoothManager =
+            getSystemService(
+                Context.BLUETOOTH_SERVICE
+            ) as BluetoothManager
+
+        val adapter = bluetoothManager.adapter ?: return
+
+        if (!hasConnectPermission()) return
+
+        if (adapter.isEnabled) {
+            Toast.makeText(
+                this,
+                "Bluetooth is ON!",
+                Toast.LENGTH_SHORT
+            ).show()
+        } else if (showEnableDialog) {
+            val intent =
+                Intent(BluetoothAdapter.ACTION_REQUEST_ENABLE)
+
+            enableBluetoothLauncher.launch(intent)
+        }
+    }
+
+    override fun onDestroy() {
+
+        discoveryManager.stopDiscovery()
+        discoveryManager.unregisterReceiver()
+        connectionManager.disconnect()
+
+        super.onDestroy()
     }
 }
