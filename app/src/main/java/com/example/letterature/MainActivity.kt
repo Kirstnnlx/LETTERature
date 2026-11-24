@@ -1,3 +1,4 @@
+
 package com.example.letterature
 
 import android.Manifest
@@ -52,6 +53,41 @@ class MainActivity : AppCompatActivity() {
 
     private var selectedDevice: BluetoothDevice? = null
     private var isConnecting = false
+    private var isSendingLetter = false
+
+    private var pendingLetter: Letter? = null
+
+    // Retains support for the original letter composer.
+    private val letterComposerLauncher =
+        registerForActivityResult(
+            ActivityResultContracts.StartActivityForResult()
+        ) { result ->
+
+            if (result.resultCode == RESULT_OK) {
+
+                val encodedLetter = result.data?.getStringExtra(
+                    LetterComposerActivity.EXTRA_LETTER
+                )
+
+                val letter = encodedLetter?.let {
+                    LetterProtocol.decode(it)
+                }
+
+                if (letter != null) {
+
+                    pendingLetter = letter
+                    sendPersonalizedLetter(letter)
+
+                } else {
+
+                    Toast.makeText(
+                        this,
+                        "Unable to read the personalized letter.",
+                        Toast.LENGTH_LONG
+                    ).show()
+                }
+            }
+        }
 
     private val enableBluetoothLauncher =
         registerForActivityResult(
@@ -67,9 +103,12 @@ class MainActivity : AppCompatActivity() {
         ) { permissions ->
 
             if (permissions.values.all { it }) {
+
                 checkBluetoothStatus()
                 displayPairedDevices()
+
             } else {
+
                 Toast.makeText(
                     this,
                     "Bluetooth permissions are required.",
@@ -119,9 +158,11 @@ class MainActivity : AppCompatActivity() {
         letter: Letter,
         isReceived: Boolean
     ) {
+
         lifecycleScope.launch {
 
             try {
+
                 val entity = LetterEntity(
                     id = letter.id,
                     senderName = letter.senderName,
@@ -161,6 +202,17 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
+    // Opens the new interactive stationery editor.
+    private fun openLetterComposer() {
+
+        val intent = Intent(
+            this,
+            StationeryEditorActivity::class.java
+        )
+
+        startActivity(intent)
+    }
+
     // Creates the temporary Bluetooth testing interface.
     private fun setupBluetoothUI() {
 
@@ -178,6 +230,30 @@ class MainActivity : AppCompatActivity() {
             textSize = 22f
         }
 
+        val myLettersButton = Button(this).apply {
+
+            text = "My Letters 💌"
+
+            setOnClickListener {
+
+                val intent = Intent(
+                    this@MainActivity,
+                    LetterCollectionActivity::class.java
+                )
+
+                startActivity(intent)
+            }
+        }
+
+        val writeLetterButton = Button(this).apply {
+
+            text = "Write a Letter ✍️"
+
+            setOnClickListener {
+                openLetterComposer()
+            }
+        }
+
         val pairedTitle = TextView(this).apply {
             text = "Paired Devices"
             textSize = 18f
@@ -190,6 +266,7 @@ class MainActivity : AppCompatActivity() {
         }
 
         val refreshButton = Button(this).apply {
+
             text = "Refresh Paired Devices"
 
             setOnClickListener {
@@ -204,9 +281,11 @@ class MainActivity : AppCompatActivity() {
         }
 
         val scanButton = Button(this).apply {
+
             text = "Scan Nearby Devices"
 
             setOnClickListener {
+
                 foundDevices.clear()
 
                 deviceListText.text =
@@ -215,6 +294,7 @@ class MainActivity : AppCompatActivity() {
                 val started = discoveryManager.startDiscovery()
 
                 if (!started) {
+
                     deviceListText.text =
                         "Unable to scan. Check Bluetooth and permissions."
                 }
@@ -239,13 +319,16 @@ class MainActivity : AppCompatActivity() {
         }
 
         val listenButton = Button(this).apply {
+
             text = "Start Listening"
 
             setOnClickListener {
 
                 if (connectionManager.isConnected()) {
+
                     connectionStatusText.text =
                         "Status: Already connected"
+
                     return@setOnClickListener
                 }
 
@@ -255,8 +338,11 @@ class MainActivity : AppCompatActivity() {
                     "Status: Waiting for connection..."
 
                 connectionManager.startServer(
+
                     onConnected = {
+
                         runOnUiThread {
+
                             isConnecting = false
 
                             connectionStatusText.text =
@@ -267,7 +353,9 @@ class MainActivity : AppCompatActivity() {
                     },
 
                     onError = { error ->
+
                         runOnUiThread {
+
                             connectionStatusText.text =
                                 "Status: $error"
                         }
@@ -277,6 +365,7 @@ class MainActivity : AppCompatActivity() {
         }
 
         val connectButton = Button(this).apply {
+
             text = "Connect to Paired Device"
 
             setOnClickListener {
@@ -285,9 +374,11 @@ class MainActivity : AppCompatActivity() {
         }
 
         val disconnectButton = Button(this).apply {
+
             text = "Disconnect"
 
             setOnClickListener {
+
                 connectionManager.disconnect()
 
                 isConnecting = false
@@ -309,6 +400,7 @@ class MainActivity : AppCompatActivity() {
         }
 
         val sendButton = Button(this).apply {
+
             text = "Send Message"
 
             setOnClickListener {
@@ -317,10 +409,34 @@ class MainActivity : AppCompatActivity() {
         }
 
         val sendLetterButton = Button(this).apply {
+
             text = "Send Test Letter 💌"
 
             setOnClickListener {
                 sendTestLetter()
+            }
+        }
+
+        val retryLetterButton = Button(this).apply {
+
+            text = "Retry Unsent Letter"
+
+            setOnClickListener {
+
+                val letter = pendingLetter
+
+                if (letter != null) {
+
+                    sendPersonalizedLetter(letter)
+
+                } else {
+
+                    Toast.makeText(
+                        this@MainActivity,
+                        "No pending letter.",
+                        Toast.LENGTH_SHORT
+                    ).show()
+                }
             }
         }
 
@@ -336,6 +452,8 @@ class MainActivity : AppCompatActivity() {
         }
 
         container.addView(title)
+        container.addView(myLettersButton)
+        container.addView(writeLetterButton)
 
         container.addView(pairedTitle)
         container.addView(pairedDevicesText)
@@ -355,6 +473,7 @@ class MainActivity : AppCompatActivity() {
         container.addView(messageInput)
         container.addView(sendButton)
         container.addView(sendLetterButton)
+        container.addView(retryLetterButton)
 
         container.addView(receivedTitle)
         container.addView(receivedMessagesText)
@@ -369,35 +488,44 @@ class MainActivity : AppCompatActivity() {
         val message = messageInput.text.toString().trim()
 
         if (message.isEmpty()) {
+
             Toast.makeText(
                 this,
                 "Please enter a message.",
                 Toast.LENGTH_SHORT
             ).show()
+
             return
         }
 
         if (!connectionManager.isConnected()) {
+
             Toast.makeText(
                 this,
                 "Connect to a Bluetooth device first.",
                 Toast.LENGTH_SHORT
             ).show()
+
             return
         }
 
         connectionManager.sendMessage(
+
             message = message,
 
             onSent = {
+
                 runOnUiThread {
+
                     appendMessage("You: $message")
                     messageInput.text.clear()
                 }
             },
 
             onError = { error ->
+
                 runOnUiThread {
+
                     Toast.makeText(
                         this,
                         error,
@@ -408,15 +536,17 @@ class MainActivity : AppCompatActivity() {
         )
     }
 
-    // Creates, sends, and saves a digital letter.
+    // Creates a sample letter for Bluetooth testing.
     private fun sendTestLetter() {
 
         if (!connectionManager.isConnected()) {
+
             Toast.makeText(
                 this,
                 "Connect to a Bluetooth device first.",
                 Toast.LENGTH_SHORT
             ).show()
+
             return
         }
 
@@ -428,13 +558,75 @@ class MainActivity : AppCompatActivity() {
             stationeryId = "floral-01"
         )
 
+        transmitLetter(letter)
+    }
+
+    // Sends a personalized letter.
+    private fun sendPersonalizedLetter(letter: Letter) {
+
+        if (!connectionManager.isConnected()) {
+
+            pendingLetter = letter
+
+            Toast.makeText(
+                this,
+                "Connection unavailable. Reconnect and tap Retry Unsent Letter.",
+                Toast.LENGTH_LONG
+            ).show()
+
+            return
+        }
+
+        transmitLetter(letter)
+    }
+
+    // Shared Bluetooth transfer for test and personalized letters.
+    private fun transmitLetter(letter: Letter) {
+
+        if (isSendingLetter) {
+
+            Toast.makeText(
+                this,
+                "A letter is already being sent.",
+                Toast.LENGTH_SHORT
+            ).show()
+
+            return
+        }
+
+        if (!connectionManager.isConnected()) {
+
+            Toast.makeText(
+                this,
+                "Connect to a Bluetooth device first.",
+                Toast.LENGTH_SHORT
+            ).show()
+
+            return
+        }
+
+        isSendingLetter = true
+
         val encodedLetter = LetterProtocol.encode(letter)
 
+        appendMessage(
+            "✉️ Sending letter to ${letter.recipientName}..."
+        )
+
         connectionManager.sendMessage(
+
             message = encodedLetter,
 
             onSent = {
+
                 runOnUiThread {
+
+                    isSendingLetter = false
+
+                    if (pendingLetter?.id == letter.id) {
+                        pendingLetter = null
+                    }
+
                     appendMessage(
                         "💌 Letter Sent\n" +
                                 "To: ${letter.recipientName}\n" +
@@ -444,7 +636,6 @@ class MainActivity : AppCompatActivity() {
                                 "Letter ID: ${letter.id}"
                     )
 
-                    // NEW: Save successfully sent letter.
                     saveLetter(
                         letter = letter,
                         isReceived = false
@@ -452,17 +643,25 @@ class MainActivity : AppCompatActivity() {
 
                     Toast.makeText(
                         this,
-                        "Test letter sent!",
+                        "Letter sent successfully!",
                         Toast.LENGTH_SHORT
                     ).show()
                 }
             },
 
             onError = { error ->
+
                 runOnUiThread {
+
+                    isSendingLetter = false
+
+                    appendMessage(
+                        "Letter sending failed: $error"
+                    )
+
                     Toast.makeText(
                         this,
-                        error,
+                        "Letter sending failed: $error",
                         Toast.LENGTH_LONG
                     ).show()
                 }
@@ -470,11 +669,13 @@ class MainActivity : AppCompatActivity() {
         )
     }
 
-    // Receives messages and automatically saves valid letters.
+    // Receives messages and saves valid letters.
     private fun startReceivingMessages() {
 
         connectionManager.startReceiving(
+
             onMessageReceived = { message ->
+
                 runOnUiThread {
 
                     val letter = LetterProtocol.decode(message)
@@ -490,7 +691,6 @@ class MainActivity : AppCompatActivity() {
                                     "Letter ID: ${letter.id}"
                         )
 
-                        // NEW: Save valid received letter.
                         saveLetter(
                             letter = letter,
                             isReceived = true
@@ -512,7 +712,9 @@ class MainActivity : AppCompatActivity() {
             },
 
             onDisconnected = {
+
                 runOnUiThread {
+
                     isConnecting = false
 
                     connectionStatusText.text =
@@ -527,7 +729,9 @@ class MainActivity : AppCompatActivity() {
             },
 
             onError = { error ->
+
                 runOnUiThread {
+
                     isConnecting = false
 
                     connectionStatusText.text =
@@ -549,8 +753,11 @@ class MainActivity : AppCompatActivity() {
             receivedMessagesText.text.toString() ==
             "No messages yet."
         ) {
+
             receivedMessagesText.text = message
+
         } else {
+
             receivedMessagesText.append("\n\n$message")
         }
     }
@@ -559,8 +766,10 @@ class MainActivity : AppCompatActivity() {
     private fun displayPairedDevices() {
 
         if (!hasConnectPermission()) {
+
             pairedDevicesText.text =
                 "Bluetooth permission is required."
+
             return
         }
 
@@ -568,14 +777,17 @@ class MainActivity : AppCompatActivity() {
             discoveryManager.getPairedDevices().toList()
 
         if (pairedDevices.isEmpty()) {
+
             pairedDevicesText.text =
                 "No paired Bluetooth devices found."
 
             selectedDevice = null
+
             return
         }
 
         val deviceNames = pairedDevices.mapIndexed { index, device ->
+
             "${index + 1}. ${device.name ?: "Unknown Device"}"
         }
 
@@ -589,29 +801,35 @@ class MainActivity : AppCompatActivity() {
     private fun showPairedDeviceDialog() {
 
         if (!hasConnectPermission()) {
+
             Toast.makeText(
                 this,
                 "Bluetooth permission is required.",
                 Toast.LENGTH_SHORT
             ).show()
+
             return
         }
 
         if (isConnecting) {
+
             Toast.makeText(
                 this,
                 "A connection attempt is already in progress.",
                 Toast.LENGTH_SHORT
             ).show()
+
             return
         }
 
         if (connectionManager.isConnected()) {
+
             Toast.makeText(
                 this,
                 "Already connected. Disconnect first.",
                 Toast.LENGTH_SHORT
             ).show()
+
             return
         }
 
@@ -619,20 +837,26 @@ class MainActivity : AppCompatActivity() {
             discoveryManager.getPairedDevices().toList()
 
         if (pairedDevices.isEmpty()) {
+
             Toast.makeText(
                 this,
                 "No paired devices found.",
                 Toast.LENGTH_SHORT
             ).show()
+
             return
         }
 
         val deviceNames = pairedDevices.map { device ->
+
             device.name ?: "Unknown Device"
+
         }.toTypedArray()
 
         AlertDialog.Builder(this)
+
             .setTitle("Select Bluetooth Device")
+
             .setItems(deviceNames) { _, which ->
 
                 selectedDevice = pairedDevices[which]
@@ -651,7 +875,9 @@ class MainActivity : AppCompatActivity() {
 
                 connectToSelectedDevice()
             }
+
             .setNegativeButton("Cancel", null)
+
             .show()
     }
 
@@ -660,19 +886,23 @@ class MainActivity : AppCompatActivity() {
         val device = selectedDevice
 
         if (device == null) {
+
             Toast.makeText(
                 this,
                 "Please select a Bluetooth device first.",
                 Toast.LENGTH_SHORT
             ).show()
+
             return
         }
 
         if (isConnecting) return
 
         if (connectionManager.isConnected()) {
+
             connectionStatusText.text =
                 "Status: Already connected"
+
             return
         }
 
@@ -684,10 +914,13 @@ class MainActivity : AppCompatActivity() {
             "Status: Connecting..."
 
         connectionManager.connectToDevice(
+
             device = device,
 
             onConnected = {
+
                 runOnUiThread {
+
                     isConnecting = false
 
                     connectionStatusText.text =
@@ -698,7 +931,9 @@ class MainActivity : AppCompatActivity() {
             },
 
             onError = { error ->
+
                 runOnUiThread {
+
                     isConnecting = false
 
                     connectionStatusText.text =
@@ -711,15 +946,21 @@ class MainActivity : AppCompatActivity() {
     private fun setupDeviceReceiver() {
 
         discoveryManager.registerReceiver(
+
             onDeviceFound = { device ->
+
                 displayDiscoveredDevice(device)
             },
 
             onDiscoveryFinished = {
+
                 if (foundDevices.isEmpty()) {
+
                     deviceListText.text =
                         "No nearby devices found."
+
                 } else {
+
                     Toast.makeText(
                         this,
                         "Bluetooth scan completed!",
@@ -743,8 +984,11 @@ class MainActivity : AppCompatActivity() {
             val entry = "$name\n$address"
 
             if (foundDevices.size == 1) {
+
                 deviceListText.text = entry
+
             } else {
+
                 deviceListText.append("\n\n$entry")
             }
         }
@@ -785,18 +1029,22 @@ class MainActivity : AppCompatActivity() {
 
         val requiredPermissions =
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+
                 arrayOf(
                     Manifest.permission.BLUETOOTH_SCAN,
                     Manifest.permission.BLUETOOTH_CONNECT,
                     Manifest.permission.BLUETOOTH_ADVERTISE
                 )
+
             } else {
+
                 arrayOf(
                     Manifest.permission.ACCESS_FINE_LOCATION
                 )
             }
 
         val missingPermissions = requiredPermissions.filter {
+
             ContextCompat.checkSelfPermission(
                 this,
                 it
@@ -804,10 +1052,13 @@ class MainActivity : AppCompatActivity() {
         }
 
         if (missingPermissions.isNotEmpty()) {
+
             permissionLauncher.launch(
                 missingPermissions.toTypedArray()
             )
+
         } else {
+
             checkBluetoothStatus()
             displayPairedDevices()
         }
@@ -828,12 +1079,15 @@ class MainActivity : AppCompatActivity() {
         if (!hasConnectPermission()) return
 
         if (adapter.isEnabled) {
+
             Toast.makeText(
                 this,
                 "Bluetooth is ON!",
                 Toast.LENGTH_SHORT
             ).show()
+
         } else if (showEnableDialog) {
+
             val intent =
                 Intent(BluetoothAdapter.ACTION_REQUEST_ENABLE)
 
