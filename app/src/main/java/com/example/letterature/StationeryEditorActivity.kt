@@ -1,5 +1,6 @@
 package com.example.letterature
 
+import android.content.Intent
 import android.content.res.ColorStateList
 import android.graphics.*
 import android.graphics.drawable.ColorDrawable
@@ -24,8 +25,21 @@ import androidx.core.view.doOnLayout
 import java.util.Locale
 import kotlin.math.abs
 import kotlin.math.roundToInt
+import androidx.lifecycle.lifecycleScope
+import com.example.letterature.data.local.LetterDatabase
+import com.example.letterature.data.local.LetterEntity
+import com.example.letterature.model.LetterMapper
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import java.util.UUID
+import androidx.activity.result.contract.ActivityResultContracts
 
 class StationeryEditorActivity : AppCompatActivity() {
+
+    companion object {
+        const val EXTRA_DRAFT_ID = "extra_draft_id"
+    }
 
     private lateinit var rootLayout: LinearLayout
     private lateinit var editorWorkspace: FrameLayout
@@ -136,6 +150,107 @@ class StationeryEditorActivity : AppCompatActivity() {
     private var isRestoringHistory = false
     private var isHistoryInitialized = false
 
+    // Draft management
+    private var currentDraftId: String? = null
+    private var draftCreatedAt: Long = System.currentTimeMillis()
+    private var isSavingDraft = false
+
+    private val bluetoothRadarLauncher =
+        registerForActivityResult(
+            ActivityResultContracts.StartActivityForResult()
+        ) { result ->
+
+            if (result.resultCode == RESULT_OK) {
+
+                val recipientName =
+                    result.data?.getStringExtra(
+                        BluetoothRadarActivity.EXTRA_RECIPIENT_NAME
+                    )
+
+                val recipientAddress =
+                    result.data?.getStringExtra(
+                        BluetoothRadarActivity.EXTRA_RECIPIENT_ADDRESS
+                    )
+
+                if (
+                    !recipientName.isNullOrBlank() &&
+                    !recipientAddress.isNullOrBlank()
+                ) {
+
+                    openLetterPreview(
+                        recipientName,
+                        recipientAddress
+                    )
+
+                } else {
+
+                    Toast.makeText(
+                        this,
+                        "Unable to identify the recipient.",
+                        Toast.LENGTH_SHORT
+                    ).show()
+                }
+            }
+        }
+
+    private val letterPreviewLauncher =
+        registerForActivityResult(
+            ActivityResultContracts.StartActivityForResult()
+        ) { result ->
+
+            if (result.resultCode == RESULT_OK) {
+
+                val encodedLetter = result.data?.getStringExtra(
+                    LetterComposerActivity.EXTRA_LETTER
+                )
+
+                val recipientAddress = result.data?.getStringExtra(
+                    BluetoothRadarActivity.EXTRA_RECIPIENT_ADDRESS
+                )
+
+                val recipientName = result.data?.getStringExtra(
+                    BluetoothRadarActivity.EXTRA_RECIPIENT_NAME
+                )
+
+                if (
+                    !encodedLetter.isNullOrBlank() &&
+                    !recipientAddress.isNullOrBlank() &&
+                    !recipientName.isNullOrBlank()
+                ) {
+
+                    val resultIntent = Intent().apply {
+
+                        putExtra(
+                            LetterComposerActivity.EXTRA_LETTER,
+                            encodedLetter
+                        )
+
+                        putExtra(
+                            BluetoothRadarActivity.EXTRA_RECIPIENT_ADDRESS,
+                            recipientAddress
+                        )
+
+                        putExtra(
+                            BluetoothRadarActivity.EXTRA_RECIPIENT_NAME,
+                            recipientName
+                        )
+                    }
+
+                    setResult(RESULT_OK, resultIntent)
+
+                    finish()
+
+                } else {
+
+                    Toast.makeText(
+                        this,
+                        "Unable to prepare the letter for sending.",
+                        Toast.LENGTH_SHORT
+                    ).show()
+                }
+            }
+        }
+
     private val formattingButtons =
         mutableMapOf<Int, ImageButton>()
 
@@ -168,8 +283,11 @@ class StationeryEditorActivity : AppCompatActivity() {
         initializeEditorHistory()
         setupTextHistory()
 
-        closePanel()
-        rootLayout.requestFocus()
+        val draftId = intent.getStringExtra(EXTRA_DRAFT_ID)
+
+        if (!draftId.isNullOrBlank()) {
+            loadSavedDraft(draftId)
+        }
     }
 
     private fun captureEditorState(): EditorState {
@@ -187,6 +305,280 @@ class StationeryEditorActivity : AppCompatActivity() {
             underline = underlineText,
             alignment = textAlignmentIndex
         )
+    }
+
+    private fun loadSavedDraft(draftId: String) {
+
+        saveButton.isEnabled = false
+        editorSendButton.isEnabled = false
+        editorMessageInput.isEnabled = false
+
+        paperButton.isEnabled = false
+        colorButton.isEnabled = false
+        textButton.isEnabled = false
+        stickersButton.isEnabled = false
+
+        lifecycleScope.launch {
+
+            try {
+
+                val draft = withContext(Dispatchers.IO) {
+
+                    LetterDatabase
+                        .getDatabase(this@StationeryEditorActivity)
+                        .letterDao()
+                        .getLetterById(draftId)
+                }
+
+                if (draft == null || !draft.isDraft) {
+
+                    Toast.makeText(
+                        this@StationeryEditorActivity,
+                        "Draft not found.",
+                        Toast.LENGTH_SHORT
+                    ).show()
+
+                    finish()
+
+                    return@launch
+                }
+
+                val savedState = EditorState(
+
+                    message = draft.message,
+
+                    template = draft.stationeryId.takeUnless {
+                        it == "blank" || it.isBlank()
+                    },
+
+                    paperColor = draft.paperColor,
+
+                    paperTintOpacity = draft.paperTintOpacity,
+
+                    textColor = draft.textColor,
+
+                    textColorChosen = draft.textColorChosen,
+
+                    fontId = draft.fontId,
+
+                    fontSize = draft.fontSize,
+
+                    bold = draft.bold,
+
+                    italic = draft.italic,
+
+                    underline = draft.underline,
+
+                    alignment = draft.alignment
+                )
+
+                // Preserve the original draft identity.
+
+                currentDraftId = draft.id
+                draftCreatedAt = draft.createdAt
+
+                // Restore all saved customizations.
+
+                restoreEditorState(savedState)
+
+                // Start a fresh Undo/Redo history.
+
+                initializeEditorHistory()
+
+                closePanel()
+                rootLayout.requestFocus()
+
+            } catch (e: Exception) {
+
+                Toast.makeText(
+                    this@StationeryEditorActivity,
+                    "Unable to open draft.",
+                    Toast.LENGTH_LONG
+                ).show()
+
+                finish()
+
+            } finally {
+
+                saveButton.isEnabled = true
+                editorSendButton.isEnabled = true
+                editorMessageInput.isEnabled = true
+
+                paperButton.isEnabled = true
+                colorButton.isEnabled = true
+                textButton.isEnabled = true
+                stickersButton.isEnabled = true
+            }
+        }
+    }
+
+    private fun saveDraft() {
+
+        if (isSavingDraft) return
+
+        val state = captureEditorState()
+
+        val draftId = currentDraftId
+            ?: UUID.randomUUID().toString()
+
+        isSavingDraft = true
+        saveButton.isEnabled = false
+
+        lifecycleScope.launch {
+
+            try {
+
+                val letter = LetterMapper.fromEditorState(
+                    state = state,
+                    senderName = "",
+                    recipientName = "",
+                    id = draftId,
+                    createdAt = draftCreatedAt
+                )
+
+                val entity = LetterEntity(
+                    id = letter.id,
+                    senderName = letter.senderName,
+                    recipientName = letter.recipientName,
+                    message = letter.message,
+                    stationeryId = letter.stationeryId,
+                    createdAt = letter.createdAt,
+
+                    isReceived = false,
+
+                    paperColor = letter.paperColor,
+                    paperTintOpacity = letter.paperTintOpacity,
+
+                    textColor = letter.textColor,
+                    textColorChosen = letter.textColorChosen,
+                    fontId = letter.fontId,
+                    fontSize = letter.fontSize,
+
+                    bold = letter.bold,
+                    italic = letter.italic,
+                    underline = letter.underline,
+                    alignment = letter.alignment,
+
+                    isDraft = true,
+                    isFavorite = false
+                )
+
+                withContext(Dispatchers.IO) {
+
+                    LetterDatabase
+                        .getDatabase(this@StationeryEditorActivity)
+                        .letterDao()
+                        .insertLetter(entity)
+                }
+
+                currentDraftId = draftId
+
+                Toast.makeText(
+                    this@StationeryEditorActivity,
+                    "Draft saved successfully.",
+                    Toast.LENGTH_SHORT
+                ).show()
+
+            } catch (e: Exception) {
+
+                Toast.makeText(
+                    this@StationeryEditorActivity,
+                    "Unable to save draft: ${e.message}",
+                    Toast.LENGTH_LONG
+                ).show()
+
+            } finally {
+
+                isSavingDraft = false
+                saveButton.isEnabled = true
+            }
+        }
+    }
+
+    private fun openBluetoothRadar() {
+
+        if (isSavingDraft) return
+
+        val state = captureEditorState()
+
+        if (state.message.isBlank()) {
+
+            Toast.makeText(
+                this,
+                "Write something before sending your note",
+                Toast.LENGTH_SHORT
+            ).show()
+
+            return
+        }
+
+        hideKeyboard()
+
+        closePanel()
+
+        val intent = Intent(
+            this,
+            BluetoothRadarActivity::class.java
+        )
+
+        bluetoothRadarLauncher.launch(intent)
+    }
+
+    private fun openLetterPreview(
+        recipientName: String,
+        recipientAddress: String
+    ) {
+
+        val state = captureEditorState()
+
+        if (state.message.isBlank()) {
+
+            Toast.makeText(
+                this,
+                "Write something before sending your note",
+                Toast.LENGTH_SHORT
+            ).show()
+
+            return
+        }
+
+        val intent = Intent(
+            this,
+            LetterPreviewActivity::class.java
+        ).apply {
+
+            putExtra(
+                LetterPreviewActivity.EXTRA_EDITOR_STATE,
+                state
+            )
+
+            putExtra(
+                LetterPreviewActivity.EXTRA_CANVAS_SIZE,
+                stationeryCanvas.width
+            )
+
+            putExtra(
+                "extra_draft_id",
+                currentDraftId
+            )
+
+            putExtra(
+                "extra_draft_created_at",
+                draftCreatedAt
+            )
+
+            putExtra(
+                BluetoothRadarActivity.EXTRA_RECIPIENT_NAME,
+                recipientName
+            )
+
+            putExtra(
+                BluetoothRadarActivity.EXTRA_RECIPIENT_ADDRESS,
+                recipientAddress
+            )
+        }
+
+        letterPreviewLauncher.launch(intent)
     }
 
     private fun initializeEditorHistory() {
@@ -357,7 +749,7 @@ class StationeryEditorActivity : AppCompatActivity() {
 
         undoButton.isEnabled = false
         redoButton.isEnabled = false
-        editorSendButton.isEnabled = false
+        editorSendButton.isEnabled = true
 
         editorMessageInput.setTextColor(selectedTextColor)
 
@@ -700,6 +1092,9 @@ class StationeryEditorActivity : AppCompatActivity() {
 
     private fun setupListeners() {
 
+        editorSendButton.setOnClickListener {
+            openBluetoothRadar()
+        }
 
         undoButton.setOnClickListener {
             editorHistory.undo()?.let { state ->
@@ -735,12 +1130,7 @@ class StationeryEditorActivity : AppCompatActivity() {
 
         saveButton.setOnClickListener {
             closePanel()
-
-            Toast.makeText(
-                this,
-                "Draft saving will be available soon.",
-                Toast.LENGTH_SHORT
-            ).show()
+            saveDraft()
         }
     }
 

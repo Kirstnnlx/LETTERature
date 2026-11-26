@@ -1,5 +1,7 @@
 package com.example.letterature
 
+import java.io.Serializable
+
 data class EditorState(
     val message: String,
     val template: String?,
@@ -13,7 +15,7 @@ data class EditorState(
     val italic: Boolean,
     val underline: Boolean,
     val alignment: Int
-)
+) : Serializable
 
 class EditorHistory(
     private val maxHistorySize: Int = 50
