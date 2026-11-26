@@ -6,18 +6,19 @@
     android:layout_width="match_parent"
     android:layout_height="match_parent"
     android:orientation="vertical"
-    android:padding="24dp"
-    android:background="#FFFFFF"
+    android:padding="16dp"
+    android:background="#FAF9F7"
     tools:context=".LetterCollectionActivity">
 
     <TextView
         android:id="@+id/collectionTitle"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:text="My Letters"
-        android:textSize="26sp"
+        android:text="Saved notes"
+        android:textSize="28sp"
+        android:fontFamily="serif"
         android:textStyle="bold"
-        android:textColor="#333333" />
+        android:textColor="#382B25" />
 
     <TextView
         android:layout_width="match_parent"
@@ -25,48 +26,128 @@
         android:layout_marginTop="8dp"
         android:text="Every letter holds a story."
         android:textSize="14sp"
-        android:textColor="#777777" />
+        android:textColor="#795548" />
 
-    <LinearLayout
+    <!-- Collection tabs -->
+    <HorizontalScrollView
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:layout_marginTop="24dp"
-        android:orientation="horizontal">
+        android:fillViewport="true"
+        android:scrollbars="none">
 
-        <Button
-            android:id="@+id/inboxButton"
+        <LinearLayout
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:orientation="horizontal">
+
+            <Button
+                android:id="@+id/draftsButton"
+                android:layout_width="wrap_content"
+                android:layout_height="48dp"
+                android:layout_weight="1"
+                android:layout_marginEnd="4dp"
+                android:minWidth="0dp"
+                android:paddingHorizontal="12dp"
+                android:text="Drafts"
+                android:textAllCaps="false"
+                android:textSize="13sp"
+                android:textColor="#795548"
+                android:backgroundTint="#EAE3DA" />
+
+            <Button
+                android:id="@+id/inboxButton"
+                android:layout_width="wrap_content"
+                android:layout_height="48dp"
+                android:layout_weight="1"
+                android:layout_marginEnd="4dp"
+                android:minWidth="0dp"
+                android:paddingHorizontal="12dp"
+                android:text="Received"
+                android:textAllCaps="false"
+                android:textSize="13sp"
+                android:textColor="#795548"
+                android:backgroundTint="#EAE3DA" />
+
+            <Button
+                android:id="@+id/sentButton"
+                android:layout_width="wrap_content"
+                android:layout_height="48dp"
+                android:layout_weight="1"
+                android:layout_marginEnd="4dp"
+                android:minWidth="0dp"
+                android:paddingHorizontal="12dp"
+                android:text="Sent"
+                android:textAllCaps="false"
+                android:textSize="13sp"
+                android:textColor="#795548"
+                android:backgroundTint="#EAE3DA" />
+
+            <Button
+                android:id="@+id/favoritesButton"
+                android:layout_width="wrap_content"
+                android:layout_height="48dp"
+                android:layout_weight="1"
+                android:minWidth="0dp"
+                android:paddingHorizontal="12dp"
+                android:text="Favorites"
+                android:textAllCaps="false"
+                android:textSize="13sp"
+                android:textColor="#795548"
+                android:backgroundTint="#EAE3DA" />
+
+        </LinearLayout>
+
+    </HorizontalScrollView>
+
+    <!-- Selected collection heading and actions -->
+    <LinearLayout
+        android:id="@+id/collectionHeader"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="24dp"
+        android:orientation="horizontal"
+        android:gravity="center_vertical">
+
+        <TextView
+            android:id="@+id/sectionTitle"
             android:layout_width="0dp"
             android:layout_height="wrap_content"
             android:layout_weight="1"
-            android:layout_marginEnd="4dp"
-            android:text="Inbox" />
+            android:text="Drafts"
+            android:textSize="20sp"
+            android:textStyle="bold"
+            android:textColor="#382B25" />
+
+        <ImageButton
+            android:id="@+id/deleteDraftsButton"
+            android:layout_width="48dp"
+            android:layout_height="48dp"
+            android:background="?attr/selectableItemBackgroundBorderless"
+            android:src="@drawable/ic_delete"
+            android:scaleType="center"
+            android:contentDescription="Select drafts to delete" />
 
         <Button
-            android:id="@+id/sentButton"
-            android:layout_width="0dp"
-            android:layout_height="wrap_content"
-            android:layout_weight="1"
-            android:layout_marginStart="4dp"
-            android:text="Sent Letters" />
+            android:id="@+id/cancelSelectionButton"
+            android:layout_width="wrap_content"
+            android:layout_height="48dp"
+            android:backgroundTint="#EAE3DA"
+            android:text="Cancel"
+            android:textAllCaps="false"
+            android:textColor="#795548"
+            android:visibility="gone" />
 
     </LinearLayout>
 
-    <TextView
-        android:id="@+id/sectionTitle"
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:layout_marginTop="24dp"
-        android:text="Inbox"
-        android:textSize="20sp"
-        android:textStyle="bold"
-        android:textColor="#333333" />
-
+    <!-- Saved letters container -->
     <ScrollView
         android:layout_width="match_parent"
         android:layout_height="0dp"
         android:layout_weight="1"
         android:layout_marginTop="12dp"
-        android:fillViewport="true">
+        android:fillViewport="true"
+        android:scrollbars="none">
 
         <LinearLayout
             android:id="@+id/lettersContainer"
@@ -80,12 +161,44 @@
                 android:layout_height="wrap_content"
                 android:gravity="center"
                 android:padding="32dp"
-                android:text="No letters yet."
-                android:textColor="#777777"
+                android:text="No saved drafts yet."
+                android:textColor="#795548"
                 android:textSize="16sp" />
 
         </LinearLayout>
 
     </ScrollView>
+
+    <!-- Bulk deletion controls -->
+    <LinearLayout
+        android:id="@+id/deleteActionsContainer"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="12dp"
+        android:orientation="vertical"
+        android:visibility="gone">
+
+        <CheckBox
+            android:id="@+id/selectAllDraftsCheckBox"
+            android:layout_width="wrap_content"
+            android:layout_height="48dp"
+            android:text="Select all"
+            android:textSize="14sp"
+            android:textColor="#382B25"
+            android:buttonTint="#B84545" />
+
+        <Button
+            android:id="@+id/confirmDeleteDraftsButton"
+            android:layout_width="match_parent"
+            android:layout_height="52dp"
+            android:backgroundTint="#B84545"
+            android:text="Delete (0)"
+            android:textAllCaps="false"
+            android:textColor="#FFFFFF"
+            android:textSize="15sp"
+            android:textStyle="bold"
+            android:enabled="false" />
+
+    </LinearLayout>
 
 </LinearLayout>
