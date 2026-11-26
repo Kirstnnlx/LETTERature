@@ -31,10 +31,15 @@ import com.example.letterature.data.local.LetterDatabase
 import com.example.letterature.data.local.LetterEntity
 import com.example.letterature.model.Letter
 import com.example.letterature.model.LetterProtocol
+import com.example.letterature.model.LetterTransferState
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.util.UUID
+import com.example.letterature.model.LetterAcknowledgment
+import com.example.letterature.model.TransferStatus
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
 
 class MainActivity : AppCompatActivity() {
 
@@ -54,8 +59,12 @@ class MainActivity : AppCompatActivity() {
     private var selectedDevice: BluetoothDevice? = null
     private var isConnecting = false
     private var isSendingLetter = false
+    private var acknowledgmentTimeoutJob: Job? = null
+
+    private var transmissionAttemptId = 0L
 
     private var pendingLetter: Letter? = null
+    private var pendingRecipientAddress: String? = null
 
     // Retains support for the original letter composer.
     private val letterComposerLauncher =
@@ -69,20 +78,40 @@ class MainActivity : AppCompatActivity() {
                     LetterComposerActivity.EXTRA_LETTER
                 )
 
+                val recipientAddress = result.data?.getStringExtra(
+                    BluetoothRadarActivity.EXTRA_RECIPIENT_ADDRESS
+                )
+
                 val letter = encodedLetter?.let {
                     LetterProtocol.decode(it)
                 }
 
-                if (letter != null) {
+                if (
+                    letter != null &&
+                    !recipientAddress.isNullOrBlank()
+                ) {
 
-                    pendingLetter = letter
-                    sendPersonalizedLetter(letter)
+                    if (isSendingLetter) {
+
+                        Toast.makeText(
+                            this,
+                            "A letter is already being sent.",
+                            Toast.LENGTH_SHORT
+                        ).show()
+
+                    } else {
+
+                        pendingLetter = letter
+                        pendingRecipientAddress = recipientAddress
+
+                        sendPersonalizedLetter(letter)
+                    }
 
                 } else {
 
                     Toast.makeText(
                         this,
-                        "Unable to read the personalized letter.",
+                        "Unable to read the letter or identify its recipient.",
                         Toast.LENGTH_LONG
                     ).show()
                 }
@@ -142,21 +171,24 @@ class MainActivity : AppCompatActivity() {
         }
 
         discoveryManager = BluetoothDiscoveryManager(this)
-        connectionManager = BluetoothConnectionManager(this)
+        connectionManager =
+            BluetoothConnectionManager.getInstance(this)
 
         letterDao = LetterDatabase.getDatabase(this).letterDao()
 
         setupBluetoothUI()
-        setupDeviceReceiver()
 
         checkBluetoothAvailability()
         requestBluetoothPermissions()
     }
 
+
     // Save a sent or received letter in Room Database.
+
     private fun saveLetter(
         letter: Letter,
-        isReceived: Boolean
+        isReceived: Boolean,
+        onSaved: (() -> Unit)? = null
     ) {
 
         lifecycleScope.launch {
@@ -164,17 +196,48 @@ class MainActivity : AppCompatActivity() {
             try {
 
                 val entity = LetterEntity(
+
+                    // Basic letter information
                     id = letter.id,
                     senderName = letter.senderName,
                     recipientName = letter.recipientName,
                     message = letter.message,
                     stationeryId = letter.stationeryId,
                     createdAt = letter.createdAt,
-                    isReceived = isReceived
+                    isReceived = isReceived,
+
+                    // Paper customization
+                    paperColor = letter.paperColor,
+                    paperTintOpacity = letter.paperTintOpacity,
+
+                    // Text customization
+                    textColor = letter.textColor,
+                    textColorChosen = letter.textColorChosen,
+                    fontId = letter.fontId,
+                    fontSize = letter.fontSize,
+
+                    // Text formatting
+                    bold = letter.bold,
+                    italic = letter.italic,
+                    underline = letter.underline,
+                    alignment = letter.alignment,
+
+                    // Collection management
+                    isDraft = false,
+                    isFavorite = false
                 )
 
                 withContext(Dispatchers.IO) {
-                    letterDao.insertLetter(entity)
+
+                    val existingLetter =
+                        letterDao.getLetterById(letter.id)
+
+                    letterDao.insertLetter(
+                        entity.copy(
+                            isFavorite =
+                                existingLetter?.isFavorite ?: false
+                        )
+                    )
                 }
 
                 val type = if (isReceived) {
@@ -186,6 +249,12 @@ class MainActivity : AppCompatActivity() {
                 appendMessage(
                     "💾 $type letter saved locally."
                 )
+
+                onSaved?.invoke()
+
+            } catch (e: kotlinx.coroutines.CancellationException) {
+
+                throw e
 
             } catch (e: Exception) {
 
@@ -202,6 +271,7 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
+
     // Opens the new interactive stationery editor.
     private fun openLetterComposer() {
 
@@ -210,7 +280,7 @@ class MainActivity : AppCompatActivity() {
             StationeryEditorActivity::class.java
         )
 
-        startActivity(intent)
+        letterComposerLauncher.launch(intent)
     }
 
     // Creates the temporary Bluetooth testing interface.
@@ -241,7 +311,7 @@ class MainActivity : AppCompatActivity() {
                     LetterCollectionActivity::class.java
                 )
 
-                startActivity(intent)
+                letterComposerLauncher.launch(intent)
             }
         }
 
@@ -379,6 +449,10 @@ class MainActivity : AppCompatActivity() {
 
             setOnClickListener {
 
+                handleTransferDisconnection(
+                    "Bluetooth was disconnected before delivery was confirmed."
+                )
+
                 connectionManager.disconnect()
 
                 isConnecting = false
@@ -451,9 +525,43 @@ class MainActivity : AppCompatActivity() {
             textSize = 16f
         }
 
+        val radarTestButton = Button(this).apply {
+
+            text = "Open Bluetooth Radar"
+
+            setOnClickListener {
+
+                discoveryManager.stopDiscovery()
+
+                val intent = Intent(
+                    this@MainActivity,
+                    BluetoothRadarActivity::class.java
+                )
+
+                startActivity(intent)
+            }
+        }
+
+
+        val sendingPreviewButton = Button(this).apply {
+            text = "Preview Sending Screen"
+
+            setOnClickListener {
+                val intent = Intent(
+                    this@MainActivity,
+                    LetterSendingActivity::class.java
+                )
+
+                startActivity(intent)
+            }
+        }
+
+
         container.addView(title)
         container.addView(myLettersButton)
         container.addView(writeLetterButton)
+        container.addView(radarTestButton)
+        container.addView(sendingPreviewButton)
 
         container.addView(pairedTitle)
         container.addView(pairedDevicesText)
@@ -562,26 +670,83 @@ class MainActivity : AppCompatActivity() {
     }
 
     // Sends a personalized letter.
+
     private fun sendPersonalizedLetter(letter: Letter) {
 
-        if (!connectionManager.isConnected()) {
-
-            pendingLetter = letter
+        if (isSendingLetter) {
 
             Toast.makeText(
                 this,
-                "Connection unavailable. Reconnect and tap Retry Unsent Letter.",
+                "A letter is already being sent.",
+                Toast.LENGTH_SHORT
+            ).show()
+
+            return
+        }
+
+        val expectedAddress = pendingRecipientAddress
+
+        if (
+            expectedAddress.isNullOrBlank() ||
+            pendingLetter?.id != letter.id
+        ) {
+
+            Toast.makeText(
+                this,
+                "Unable to identify the intended recipient.",
                 Toast.LENGTH_LONG
             ).show()
 
             return
         }
 
-        transmitLetter(letter)
+        LetterTransferState.start(
+            letterId = letter.id,
+            recipientName = letter.recipientName
+        )
+
+        val intent = Intent(
+            this,
+            LetterSendingActivity::class.java
+        ).apply {
+
+            putExtra(
+                LetterSendingActivity.EXTRA_LETTER_ID,
+                letter.id
+            )
+        }
+
+        startActivity(intent)
+
+        val connectedAddress =
+            connectionManager.getConnectedDeviceAddress()
+
+        if (connectedAddress != expectedAddress) {
+
+            LetterTransferState.failed(
+                letterId = letter.id,
+                errorMessage =
+                    "Reconnect to ${letter.recipientName} and try again."
+            )
+
+            return
+        }
+
+        startReceivingMessages()
+
+        transmitLetter(
+            letter = letter,
+            expectedRecipientAddress = expectedAddress
+        )
     }
 
+
     // Shared Bluetooth transfer for test and personalized letters.
-    private fun transmitLetter(letter: Letter) {
+
+    private fun transmitLetter(
+        letter: Letter,
+        expectedRecipientAddress: String? = null
+    ) {
 
         if (isSendingLetter) {
 
@@ -596,16 +761,48 @@ class MainActivity : AppCompatActivity() {
 
         if (!connectionManager.isConnected()) {
 
+            LetterTransferState.failed(
+                letterId = letter.id,
+                errorMessage = "Bluetooth connection lost."
+            )
+
             Toast.makeText(
                 this,
-                "Connect to a Bluetooth device first.",
+                "No Bluetooth device is connected.",
                 Toast.LENGTH_SHORT
             ).show()
 
             return
         }
 
+        if (
+            expectedRecipientAddress != null &&
+            connectionManager.getConnectedDeviceAddress() !=
+            expectedRecipientAddress
+        ) {
+
+            LetterTransferState.failed(
+                letterId = letter.id,
+                errorMessage = "The intended recipient is not connected."
+            )
+
+            Toast.makeText(
+                this,
+                "Reconnect to the intended recipient.",
+                Toast.LENGTH_LONG
+            ).show()
+
+            return
+        }
+
         isSendingLetter = true
+
+        val currentAttemptId = ++transmissionAttemptId
+
+        if (expectedRecipientAddress != null) {
+
+            startAcknowledgmentTimeout(letter.id)
+        }
 
         val encodedLetter = LetterProtocol.encode(letter)
 
@@ -617,35 +814,50 @@ class MainActivity : AppCompatActivity() {
 
             message = encodedLetter,
 
+            expectedRecipientAddress = expectedRecipientAddress,
+
             onSent = {
 
                 runOnUiThread {
 
-                    isSendingLetter = false
-
-                    if (pendingLetter?.id == letter.id) {
-                        pendingLetter = null
+                    if (currentAttemptId != transmissionAttemptId) {
+                        return@runOnUiThread
                     }
 
-                    appendMessage(
-                        "💌 Letter Sent\n" +
-                                "To: ${letter.recipientName}\n" +
-                                "From: ${letter.senderName}\n" +
-                                "Message: ${letter.message}\n" +
-                                "Stationery: ${letter.stationeryId}\n" +
-                                "Letter ID: ${letter.id}"
-                    )
+                    if (expectedRecipientAddress != null) {
 
-                    saveLetter(
-                        letter = letter,
-                        isReceived = false
-                    )
+                        val transfer =
+                            LetterTransferState.state.value
 
-                    Toast.makeText(
-                        this,
-                        "Letter sent successfully!",
-                        Toast.LENGTH_SHORT
-                    ).show()
+                        if (
+                            transfer.letterId == letter.id &&
+                            transfer.status == TransferStatus.SENDING
+                        ) {
+
+                            LetterTransferState.awaitingConfirmation(
+                                letterId = letter.id
+                            )
+
+                            appendMessage(
+                                "Waiting for delivery acknowledgment..."
+                            )
+                        }
+
+                    } else {
+
+                        // Preserve the temporary test-letter behavior.
+
+                        isSendingLetter = false
+
+                        appendMessage(
+                            "💌 Test letter transmitted."
+                        )
+
+                        saveLetter(
+                            letter = letter,
+                            isReceived = false
+                        )
+                    }
                 }
             },
 
@@ -653,28 +865,242 @@ class MainActivity : AppCompatActivity() {
 
                 runOnUiThread {
 
-                    isSendingLetter = false
+                    if (currentAttemptId != transmissionAttemptId) {
+                        return@runOnUiThread
+                    }
 
-                    appendMessage(
-                        "Letter sending failed: $error"
-                    )
+                    if (expectedRecipientAddress != null) {
 
-                    Toast.makeText(
-                        this,
-                        "Letter sending failed: $error",
-                        Toast.LENGTH_LONG
-                    ).show()
+                        val transfer =
+                            LetterTransferState.state.value
+
+                        if (
+                            transfer.letterId == letter.id &&
+                            (
+                                    transfer.status == TransferStatus.SENDING ||
+                                            transfer.status == TransferStatus.AWAITING_CONFIRMATION
+                                    )
+                        ) {
+
+                            cancelAcknowledgmentTimeout()
+
+                            isSendingLetter = false
+
+                            LetterTransferState.failed(
+                                letterId = letter.id,
+                                errorMessage = error
+                            )
+
+                            appendMessage(
+                                "Letter sending failed: $error"
+                            )
+
+                            Toast.makeText(
+                                this,
+                                "Letter sending failed: $error",
+                                Toast.LENGTH_LONG
+                            ).show()
+                        }
+
+                    } else {
+
+                        isSendingLetter = false
+
+                        appendMessage(
+                            "Test letter sending failed: $error"
+                        )
+
+                        Toast.makeText(
+                            this,
+                            error,
+                            Toast.LENGTH_LONG
+                        ).show()
+                    }
                 }
             }
         )
     }
 
+
+    private fun handleTransferDisconnection(
+        errorMessage: String
+    ) {
+
+        val transfer = LetterTransferState.state.value
+
+        val letterId = transfer.letterId ?: return
+
+        if (
+            transfer.status != TransferStatus.SENDING &&
+            transfer.status != TransferStatus.AWAITING_CONFIRMATION
+        ) return
+
+        cancelAcknowledgmentTimeout()
+
+        isSendingLetter = false
+
+        LetterTransferState.failed(
+            letterId = letterId,
+            errorMessage = errorMessage
+        )
+
+        appendMessage(
+            "Letter delivery interrupted: $errorMessage"
+        )
+    }
+
+    private fun startAcknowledgmentTimeout(
+        letterId: String
+    ) {
+
+        cancelAcknowledgmentTimeout()
+
+        acknowledgmentTimeoutJob = lifecycleScope.launch {
+
+            delay(15_000L)
+
+            val transfer = LetterTransferState.state.value
+
+            if (
+                transfer.letterId == letterId &&
+                (
+                        transfer.status == TransferStatus.SENDING ||
+                                transfer.status == TransferStatus.AWAITING_CONFIRMATION
+                        )
+            ) {
+
+                isSendingLetter = false
+
+                LetterTransferState.failed(
+                    letterId = letterId,
+                    errorMessage =
+                        "No delivery confirmation was received. " +
+                                "Please check your connection and try again."
+                )
+
+                appendMessage(
+                    "Delivery acknowledgment timed out."
+                )
+            }
+
+            acknowledgmentTimeoutJob = null
+        }
+    }
+
+    private fun cancelAcknowledgmentTimeout() {
+
+        acknowledgmentTimeoutJob?.cancel()
+
+        acknowledgmentTimeoutJob = null
+    }
+
+    private fun handleLetterAcknowledgment(
+        letterId: String,
+        senderAddress: String
+    ) {
+
+        val letter = pendingLetter ?: return
+
+        val expectedAddress =
+            pendingRecipientAddress ?: return
+
+        val transfer = LetterTransferState.state.value
+
+        if (
+            letter.id != letterId ||
+            transfer.letterId != letterId ||
+            senderAddress != expectedAddress
+        ) {
+
+            appendMessage(
+                "Ignored unmatched delivery acknowledgment."
+            )
+
+            return
+        }
+
+        if (
+            transfer.status != TransferStatus.SENDING &&
+            transfer.status != TransferStatus.AWAITING_CONFIRMATION
+        ) return
+
+        cancelAcknowledgmentTimeout()
+
+        LetterTransferState.delivered(letterId)
+
+        isSendingLetter = false
+
+        pendingLetter = null
+        pendingRecipientAddress = null
+
+        appendMessage(
+            "✓ Letter delivery confirmed.\n" +
+                    "To: ${letter.recipientName}\n" +
+                    "Letter ID: ${letter.id}"
+        )
+
+        saveLetter(
+            letter = letter,
+            isReceived = false
+        )
+    }
+
+    private fun sendLetterAcknowledgment(
+        letterId: String,
+        recipientAddress: String
+    ) {
+
+        if (
+            connectionManager.getConnectedDeviceAddress() !=
+            recipientAddress
+        ) {
+
+            appendMessage(
+                "Unable to confirm delivery: connection changed."
+            )
+
+            return
+        }
+
+        val acknowledgment =
+            LetterAcknowledgment.encode(letterId)
+
+        connectionManager.sendMessage(
+
+            message = acknowledgment,
+
+            expectedRecipientAddress = recipientAddress,
+
+            onSent = {
+
+                runOnUiThread {
+
+                    appendMessage(
+                        "✓ Delivery acknowledgment sent."
+                    )
+                }
+            },
+
+            onError = { error ->
+
+                runOnUiThread {
+
+                    appendMessage(
+                        "Acknowledgment failed: $error"
+                    )
+                }
+            }
+        )
+    }
+
+
     // Receives messages and saves valid letters.
+
     private fun startReceivingMessages() {
 
         connectionManager.startReceiving(
 
-            onMessageReceived = { message ->
+            onMessageReceived = { message, senderAddress ->
 
                 runOnUiThread {
 
@@ -693,8 +1119,37 @@ class MainActivity : AppCompatActivity() {
 
                         saveLetter(
                             letter = letter,
-                            isReceived = true
+                            isReceived = true,
+
+                            onSaved = {
+
+                                sendLetterAcknowledgment(
+                                    letterId = letter.id,
+                                    recipientAddress = senderAddress
+                                )
+                            }
                         )
+
+                    } else if (
+                        LetterAcknowledgment.isAcknowledgment(message)
+                    ) {
+
+                        val acknowledgedLetterId =
+                            LetterAcknowledgment.decode(message)
+
+                        if (acknowledgedLetterId != null) {
+
+                            handleLetterAcknowledgment(
+                                letterId = acknowledgedLetterId,
+                                senderAddress = senderAddress
+                            )
+
+                        } else {
+
+                            appendMessage(
+                                "Invalid delivery acknowledgment."
+                            )
+                        }
 
                     } else if (
                         message.startsWith("LETTERATURE_LETTER:")
@@ -715,6 +1170,10 @@ class MainActivity : AppCompatActivity() {
 
                 runOnUiThread {
 
+                    handleTransferDisconnection(
+                        "The recipient disconnected before delivery was confirmed."
+                    )
+
                     isConnecting = false
 
                     connectionStatusText.text =
@@ -732,6 +1191,8 @@ class MainActivity : AppCompatActivity() {
 
                 runOnUiThread {
 
+                    handleTransferDisconnection(error)
+
                     isConnecting = false
 
                     connectionStatusText.text =
@@ -746,6 +1207,7 @@ class MainActivity : AppCompatActivity() {
             }
         )
     }
+
 
     private fun appendMessage(message: String) {
 
@@ -1095,10 +1557,64 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
+    @Suppress("MissingPermission")
+    private fun synchronizeBluetoothConnection() {
+
+        if (!hasConnectPermission()) return
+
+        val connectedAddress =
+            connectionManager.getConnectedDeviceAddress()
+
+        if (connectedAddress == null) {
+
+            if (!isConnecting) {
+
+                connectionStatusText.text =
+                    "Status: Not connected"
+            }
+
+            return
+        }
+
+        val adapter =
+            discoveryManager.getBluetoothAdapter()
+                ?: return
+
+        val connectedDevice =
+            adapter.getRemoteDevice(connectedAddress)
+
+        val deviceName =
+            connectedDevice.name ?: "Unknown Device"
+
+        selectedDevice = connectedDevice
+
+        isConnecting = false
+
+        connectionStatusText.text =
+            "Status: Connected to $deviceName"
+
+        startReceivingMessages()
+    }
+
+    override fun onStart() {
+
+        super.onStart()
+
+        setupDeviceReceiver()
+
+        synchronizeBluetoothConnection()
+    }
+
+    override fun onStop() {
+
+        discoveryManager.unregisterReceiver()
+        discoveryManager.stopDiscovery()
+
+        super.onStop()
+    }
+
     override fun onDestroy() {
 
-        discoveryManager.stopDiscovery()
-        discoveryManager.unregisterReceiver()
         connectionManager.disconnect()
 
         super.onDestroy()

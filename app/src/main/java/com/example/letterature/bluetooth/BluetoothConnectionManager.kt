@@ -13,15 +13,36 @@ import androidx.core.content.ContextCompat
 import java.io.IOException
 import java.util.UUID
 
-class BluetoothConnectionManager(
+class BluetoothConnectionManager private constructor(
     private val context: Context
 ) {
 
     companion object {
+
         const val SERVICE_NAME = "LETTERature"
 
         val LETTERATURE_UUID: UUID =
-            UUID.fromString("a4e63f10-7b92-4c85-9d21-3f6b8e0a5c72")
+            UUID.fromString(
+                "a4e63f10-7b92-4c85-9d21-3f6b8e0a5c72"
+            )
+
+        @Volatile
+        private var INSTANCE: BluetoothConnectionManager? = null
+
+        fun getInstance(
+            context: Context
+        ): BluetoothConnectionManager {
+
+            return INSTANCE ?: synchronized(this) {
+
+                INSTANCE ?: BluetoothConnectionManager(
+                    context.applicationContext
+                ).also {
+
+                    INSTANCE = it
+                }
+            }
+        }
     }
 
     private val bluetoothManager =
@@ -37,6 +58,10 @@ class BluetoothConnectionManager(
     private var serverSocket: BluetoothServerSocket? = null
 
     private val writeLock = Any()
+
+    private val receivingLock = Any()
+
+    private var receivingSocket: BluetoothSocket? = null
 
     private fun hasConnectPermission(): Boolean {
         return Build.VERSION.SDK_INT < Build.VERSION_CODES.S ||
@@ -141,24 +166,67 @@ class BluetoothConnectionManager(
     }
 
     // Send a text message through Bluetooth
+    @Suppress("MissingPermission")
     fun sendMessage(
         message: String,
         onSent: () -> Unit,
-        onError: (String) -> Unit
+        onError: (String) -> Unit,
+        expectedRecipientAddress: String? = null
     ) {
+
+        if (!hasConnectPermission()) {
+
+            onError("Bluetooth connection permission is missing.")
+
+            return
+        }
+
         val socket = bluetoothSocket
 
         if (socket == null || !socket.isConnected) {
+
             onError("No Bluetooth device is connected.")
+
             return
         }
 
         Thread {
+
             try {
+
                 val messageBytes =
                     (message + "\n").toByteArray(Charsets.UTF_8)
 
                 synchronized(writeLock) {
+
+                    if (!hasConnectPermission()) {
+
+                        throw SecurityException(
+                            "Bluetooth connection permission is missing."
+                        )
+                    }
+
+                    if (
+                        bluetoothSocket !== socket ||
+                        !socket.isConnected
+                    ) {
+
+                        throw IOException(
+                            "The Bluetooth connection has changed."
+                        )
+                    }
+
+                    if (
+                        expectedRecipientAddress != null &&
+                        socket.remoteDevice.address !=
+                        expectedRecipientAddress
+                    ) {
+
+                        throw IOException(
+                            "The intended recipient is not connected."
+                        )
+                    }
+
                     socket.outputStream.write(messageBytes)
                     socket.outputStream.flush()
                 }
@@ -166,52 +234,132 @@ class BluetoothConnectionManager(
                 onSent()
 
             } catch (e: IOException) {
-                onError("Failed to send message: ${e.message}")
+
+                onError(
+                    "Failed to send message: ${e.message}"
+                )
+
+            } catch (e: SecurityException) {
+
+                onError(
+                    "Bluetooth permission error: ${e.message}"
+                )
             }
+
         }.start()
     }
 
     // Receive messages and detect remote disconnections
+
+    @Suppress("MissingPermission")
     fun startReceiving(
-        onMessageReceived: (String) -> Unit,
+        onMessageReceived: (String, String) -> Unit,
         onDisconnected: () -> Unit,
         onError: (String) -> Unit
     ) {
-        val socket = bluetoothSocket
 
-        if (socket == null || !socket.isConnected) {
-            onError("No Bluetooth device is connected.")
+        if (!hasConnectPermission()) {
+
+            onError("Bluetooth connection permission is missing.")
+
             return
         }
 
+        val socket = bluetoothSocket
+
+        if (socket == null || !socket.isConnected) {
+
+            onError("No Bluetooth device is connected.")
+
+            return
+        }
+
+        val senderAddress = try {
+
+            socket.remoteDevice.address
+
+        } catch (e: SecurityException) {
+
+            onError("Unable to identify the connected device.")
+
+            return
+        }
+
+        synchronized(receivingLock) {
+
+            // Prevent multiple readers on the same socket.
+
+            if (receivingSocket === socket) return
+
+            receivingSocket = socket
+        }
+
         Thread {
+
             try {
+
                 val reader = socket.inputStream
                     .bufferedReader(Charsets.UTF_8)
 
                 while (true) {
+
                     val message = reader.readLine() ?: break
 
-                    onMessageReceived(message)
+                    if (bluetoothSocket !== socket) break
+
+                    onMessageReceived(
+                        message,
+                        senderAddress
+                    )
                 }
 
-                // The other device closed its connection
+                // Detect remote disconnection.
+
                 if (bluetoothSocket === socket) {
+
                     disconnect()
+
                     onDisconnected()
                 }
 
             } catch (e: IOException) {
-                // Ignore errors caused by a local disconnect
+
+                // Ignore errors caused by local disconnection.
+
                 if (bluetoothSocket === socket) {
+
                     disconnect()
+
                     onError(
                         "Bluetooth connection lost: ${e.message}"
                     )
                 }
+
+            } catch (e: SecurityException) {
+
+                if (bluetoothSocket === socket) {
+
+                    disconnect()
+
+                    onError(
+                        "Bluetooth permission error: ${e.message}"
+                    )
+                }
+
+            } finally {
+
+                synchronized(receivingLock) {
+
+                    if (receivingSocket === socket) {
+
+                        receivingSocket = null
+                    }
+                }
             }
+
         }.start()
     }
+
 
     // Stop waiting for incoming connections
     fun stopServer() {
@@ -239,5 +387,24 @@ class BluetoothConnectionManager(
 
     fun isConnected(): Boolean {
         return bluetoothSocket?.isConnected == true
+    }
+
+    @Suppress("MissingPermission")
+    fun getConnectedDeviceAddress(): String? {
+
+        if (!hasConnectPermission()) return null
+
+        val socket = bluetoothSocket ?: return null
+
+        if (!socket.isConnected) return null
+
+        return socket.remoteDevice.address
+    }
+
+    fun isConnectedTo(device: BluetoothDevice): Boolean {
+
+        if (!hasConnectPermission()) return false
+
+        return getConnectedDeviceAddress() == device.address
     }
 }
