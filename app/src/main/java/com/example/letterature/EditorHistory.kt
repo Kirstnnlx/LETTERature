@@ -2,6 +2,14 @@ package com.example.letterature
 
 import java.io.Serializable
 
+data class StickerState(
+    val filename: String,
+    val centerX: Float,
+    val centerY: Float,
+    val size: Float,
+    val rotation: Float
+) : Serializable
+
 data class EditorState(
     val message: String,
     val template: String?,
@@ -14,7 +22,8 @@ data class EditorState(
     val bold: Boolean,
     val italic: Boolean,
     val underline: Boolean,
-    val alignment: Int
+    val alignment: Int,
+    val stickers: List<StickerState> = emptyList()
 ) : Serializable
 
 class EditorHistory(
