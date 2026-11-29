@@ -57,6 +57,13 @@ class BluetoothConnectionManager private constructor(
     @Volatile
     private var serverSocket: BluetoothServerSocket? = null
 
+    private val serverLock = Any()
+
+    private var serverGeneration = 0L
+
+    @Volatile
+    private var serverListening = false
+
     private val writeLock = Any()
 
     private val receivingLock = Any()
@@ -107,61 +114,205 @@ class BluetoothConnectionManager private constructor(
         }.start()
     }
 
+
     // Wait for an incoming Bluetooth connection
     @Suppress("MissingPermission")
     fun startServer(
         onConnected: () -> Unit,
         onError: (String) -> Unit
     ) {
+
         val adapter = bluetoothAdapter
 
         if (adapter == null) {
+
             onError("Bluetooth is not supported.")
+
             return
         }
 
         if (!hasConnectPermission()) {
+
             onError("Bluetooth connection permission is missing.")
+
             return
         }
 
         if (!adapter.isEnabled) {
+
             onError("Please enable Bluetooth first.")
+
             return
         }
 
+        val generation = synchronized(serverLock) {
+
+            if (serverListening || isConnected()) return
+
+            serverGeneration += 1
+
+            serverListening = true
+
+            serverGeneration
+        }
+
         Thread {
+
             var listeningSocket: BluetoothServerSocket? = null
 
             try {
-                listeningSocket =
+
+                val socket =
                     adapter.listenUsingRfcommWithServiceRecord(
                         SERVICE_NAME,
                         LETTERATURE_UUID
                     )
 
-                serverSocket = listeningSocket
+                listeningSocket = socket
 
-                val incomingSocket = listeningSocket.accept()
+                val canContinue = synchronized(serverLock) {
 
-                bluetoothSocket = incomingSocket
+                    if (
+                        serverGeneration != generation ||
+                        !serverListening
+                    ) {
 
-                listeningSocket.close()
-                serverSocket = null
+                        false
+
+                    } else {
+
+                        serverSocket = socket
+
+                        true
+                    }
+                }
+
+                if (!canContinue) return@Thread
+
+                val incomingSocket = socket.accept()
+
+                val connectionAccepted =
+                    synchronized(serverLock) {
+
+                        if (
+                            serverGeneration == generation &&
+                            serverListening &&
+                            !isConnected()
+                        ) {
+
+                            bluetoothSocket = incomingSocket
+
+                            serverListening = false
+
+                            serverSocket = null
+
+                            true
+
+                        } else {
+
+                            false
+                        }
+                    }
+
+                if (!connectionAccepted) {
+
+                    try {
+
+                        incomingSocket.close()
+
+                    } catch (_: IOException) {
+                    }
+
+                    return@Thread
+                }
+
+                try {
+
+                    socket.close()
+
+                } catch (_: IOException) {
+                }
 
                 onConnected()
 
             } catch (e: IOException) {
-                onError("Bluetooth server error: ${e.message}")
+
+                val shouldReportError =
+                    synchronized(serverLock) {
+
+                        if (
+                            serverGeneration == generation &&
+                            serverListening
+                        ) {
+
+                            serverListening = false
+
+                            serverSocket = null
+
+                            true
+
+                        } else {
+
+                            false
+                        }
+                    }
+
+                if (shouldReportError) {
+
+                    onError(
+                        "Bluetooth server error: ${e.message}"
+                    )
+                }
+
+            } catch (e: SecurityException) {
+
+                val shouldReportError =
+                    synchronized(serverLock) {
+
+                        if (
+                            serverGeneration == generation &&
+                            serverListening
+                        ) {
+
+                            serverListening = false
+
+                            serverSocket = null
+
+                            true
+
+                        } else {
+
+                            false
+                        }
+                    }
+
+                if (shouldReportError) {
+
+                    onError(
+                        "Bluetooth permission error: ${e.message}"
+                    )
+                }
 
             } finally {
+
                 try {
+
                     listeningSocket?.close()
+
                 } catch (_: IOException) {
                 }
 
-                serverSocket = null
+                synchronized(serverLock) {
+
+                    if (serverGeneration == generation) {
+
+                        serverSocket = null
+
+                        serverListening = false
+                    }
+                }
             }
+
         }.start()
     }
 
@@ -361,16 +512,37 @@ class BluetoothConnectionManager private constructor(
     }
 
 
+
     // Stop waiting for incoming connections
     fun stopServer() {
-        val socket = serverSocket
-        serverSocket = null
+
+        val socket = synchronized(serverLock) {
+
+            serverGeneration += 1
+
+            serverListening = false
+
+            val currentSocket = serverSocket
+
+            serverSocket = null
+
+            currentSocket
+        }
 
         try {
+
             socket?.close()
+
         } catch (_: IOException) {
         }
     }
+
+    // Check whether the device is waiting for a connection
+    fun isListening(): Boolean {
+
+        return serverListening
+    }
+
 
     // Close the current Bluetooth connection
     fun disconnect() {
