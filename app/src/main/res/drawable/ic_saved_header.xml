@@ -1,0 +1,109 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="64dp"
+    android:height="64dp"
+    android:viewportWidth="80"
+    android:viewportHeight="80">
+
+    <!-- Layered vintage stationery -->
+
+    <group
+        android:rotation="-12"
+        android:pivotX="40"
+        android:pivotY="40">
+
+        <path
+            android:pathData="M16,15 H56 Q60,15 60,19 V66 Q60,70 56,70 H16 Q12,70 12,66 V19 Q12,15 16,15 Z"
+            android:fillColor="#C5A887"
+            android:strokeColor="#96775E"
+            android:strokeWidth="1.2" />
+
+        <path
+            android:pathData="M22,10 H62 Q66,10 66,14 V61 Q66,65 62,65 H22 Q18,65 18,61 V14 Q18,10 22,10 Z"
+            android:fillColor="#F2E5CB"
+            android:strokeColor="#B9A080"
+            android:strokeWidth="1.2" />
+
+        <!-- Decorative paper border -->
+
+        <path
+            android:pathData="M23,15 H61 V60 H23 Z"
+            android:fillColor="#00000000"
+            android:strokeColor="#D8C2A1"
+            android:strokeWidth="0.8" />
+
+        <!-- Handwritten lines -->
+
+        <path
+            android:pathData="M28,23 H55 M28,30 H49 M28,37 H55 M28,44 H46"
+            android:strokeColor="#BA9B79"
+            android:strokeWidth="1.6"
+            android:strokeLineCap="round" />
+
+    </group>
+
+    <!-- Dusty rose envelope -->
+
+    <group
+        android:rotation="10"
+        android:pivotX="43"
+        android:pivotY="52">
+
+        <path
+            android:pathData="M25,34 H66 Q70,34 70,38 V64 Q70,68 66,68 H25 Q21,68 21,64 V38 Q21,34 25,34 Z"
+            android:fillColor="#D9A5A9"
+            android:strokeColor="#A6757B"
+            android:strokeWidth="1.2" />
+
+        <!-- Envelope folds -->
+
+        <path
+            android:pathData="M22,66 L39,49 M69,66 L51,49"
+            android:strokeColor="#B78289"
+            android:strokeWidth="1.2"
+            android:strokeLineCap="round" />
+
+        <!-- Envelope flap -->
+
+        <path
+            android:pathData="M22,36 L45,54 L69,36 Z"
+            android:fillColor="#EDC9C7"
+            android:strokeColor="#A6757B"
+            android:strokeWidth="1.2"
+            android:strokeLineJoin="round" />
+
+        <!-- Burgundy wax seal -->
+
+        <path
+            android:pathData="M45,47 A7,7 0,1 1,45 61 A7,7 0,1 1,45 47 Z"
+            android:fillColor="#943D46"
+            android:strokeColor="#78313B"
+            android:strokeWidth="0.8" />
+
+        <path
+            android:pathData="M45,49 A5,5 0,1 1,45 59 A5,5 0,1 1,45 49 Z"
+            android:fillColor="#B9606B" />
+
+        <!-- Heart inside wax seal -->
+
+        <path
+            android:pathData="M45,57 C36,51 42,47 45,51 C48,47 54,51 45,57 Z"
+            android:fillColor="#F0C6C7" />
+
+    </group>
+
+    <!-- Golden sparkles -->
+
+    <path
+        android:pathData="M69,4 Q70,10 76,11 Q70,12 69,18 Q68,12 62,11 Q68,10 69,4 Z"
+        android:fillColor="#C6A267" />
+
+    <path
+        android:pathData="M8,47 Q9,51 13,52 Q9,53 8,57 Q7,53 3,52 Q7,51 8,47 Z"
+        android:fillColor="#C6A267" />
+
+    <path
+        android:pathData="M65,70 Q66,73 69,74 Q66,75 65,78 Q64,75 61,74 Q64,73 65,70 Z"
+        android:fillColor="#D8BE91" />
+
+</vector>
