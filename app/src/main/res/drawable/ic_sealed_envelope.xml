@@ -1,0 +1,52 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="64dp"
+    android:height="64dp"
+    android:viewportWidth="64"
+    android:viewportHeight="64">
+
+    <!-- Envelope body -->
+
+    <path
+        android:fillColor="#EAD8C2"
+        android:strokeColor="#B79B79"
+        android:strokeWidth="1"
+        android:pathData="M7,12 H57 Q61,12 61,16 V48 Q61,52 57,52 H7 Q3,52 3,48 V16 Q3,12 7,12 Z" />
+
+    <!-- Bottom fold -->
+
+    <path
+        android:fillColor="#F5E6D0"
+        android:strokeColor="#B79B79"
+        android:strokeWidth="1"
+        android:pathData="M4,50 L32,28 L60,50 Z" />
+
+    <!-- Sealed flap -->
+
+    <path
+        android:fillColor="#F8E9D4"
+        android:strokeColor="#B79B79"
+        android:strokeWidth="1"
+        android:pathData="M4,13 L32,36 L60,13 Z" />
+
+    <!-- Outer wax seal -->
+
+    <path
+        android:fillColor="#78313A"
+        android:pathData="M32,26 A9,9 0,1 1,32 44 A9,9 0,1 1,32 26 Z" />
+
+    <!-- Inner wax seal -->
+
+    <path
+        android:fillColor="#943D46"
+        android:strokeColor="#BC6A70"
+        android:strokeWidth="0.7"
+        android:pathData="M32,28 A7,7 0,1 1,32 42 A7,7 0,1 1,32 28 Z" />
+
+    <!-- Embossed heart -->
+
+    <path
+        android:fillColor="#DDA29A"
+        android:pathData="M32,39 C20,31 29,28 32,33 C35,28 44,31 32,39 Z" />
+
+</vector>
