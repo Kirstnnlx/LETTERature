@@ -37,7 +37,10 @@ object LetterMapper {
             bold = state.bold,
             italic = state.italic,
             underline = state.underline,
-            alignment = state.alignment
+            alignment = state.alignment,
+
+            // Sticker customization
+            stickers = state.stickers
         )
     }
 
@@ -59,7 +62,10 @@ object LetterMapper {
             bold = letter.bold,
             italic = letter.italic,
             underline = letter.underline,
-            alignment = letter.alignment
+            alignment = letter.alignment,
+
+            // Sticker customization
+            stickers = letter.stickers
         )
     }
 }

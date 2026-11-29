@@ -1,5 +1,7 @@
 package com.example.letterature.model
 
+import com.example.letterature.StickerState
+
 data class Letter(
     val id: String,
     val senderName: String,
@@ -22,5 +24,8 @@ data class Letter(
     val bold: Boolean = false,
     val italic: Boolean = false,
     val underline: Boolean = false,
-    val alignment: Int = 1
+    val alignment: Int = 1,
+
+    // Sticker customization
+    val stickers: List<StickerState> = emptyList()
 )
