@@ -1,16 +1,51 @@
 <?xml version="1.0" encoding="utf-8"?>
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
-    android:width="24dp"
-    android:height="24dp"
-    android:viewportWidth="24"
-    android:viewportHeight="24">
+    android:width="32dp"
+    android:height="32dp"
+    android:viewportWidth="48"
+    android:viewportHeight="48">
+
+    <!-- Muted crimson bin -->
 
     <path
+        android:pathData="M11,15 H37 L34,41 Q34,43 31,43 H17 Q14,43 14,41 Z"
+        android:fillColor="#AD515B"
+        android:strokeColor="#78313B"
+        android:strokeWidth="1.5"
+        android:strokeLineJoin="round" />
+
+    <!-- Soft crimson highlight -->
+
+    <path
+        android:pathData="M16,19 L18,38"
+        android:strokeColor="#C77B82"
+        android:strokeWidth="3"
+        android:strokeLineCap="round" />
+
+    <!-- Lid handle -->
+
+    <path
+        android:pathData="M19,11 V6 Q19,4 21,4 H27 Q29,4 29,6 V11"
         android:fillColor="#00000000"
-        android:strokeColor="#B84545"
-        android:strokeWidth="1.8"
+        android:strokeColor="#78313B"
+        android:strokeWidth="2.5"
         android:strokeLineCap="round"
-        android:strokeLineJoin="round"
-        android:pathData="M3,6 L21,6 M19,6 L19,20 Q19,21 18,21 L6,21 Q5,21 5,20 L5,6 M9,6 L9,3 L15,3 L15,6 M10,10 L10,17 M14,10 L14,17" />
+        android:strokeLineJoin="round" />
+
+    <!-- Burgundy lid -->
+
+    <path
+        android:pathData="M10,10 H38 Q41,10 41,13.5 Q41,17 38,17 H10 Q7,17 7,13.5 Q7,10 10,10 Z"
+        android:fillColor="#943D46"
+        android:strokeColor="#78313B"
+        android:strokeWidth="1" />
+
+    <!-- Cream decorative lines -->
+
+    <path
+        android:pathData="M21,23 V35 M28,23 V35"
+        android:strokeColor="#F7E3DB"
+        android:strokeWidth="2.3"
+        android:strokeLineCap="round" />
 
 </vector>

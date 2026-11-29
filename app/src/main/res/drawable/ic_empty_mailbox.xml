@@ -1,0 +1,60 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="160dp"
+    android:height="140dp"
+    android:viewportWidth="160"
+    android:viewportHeight="140">
+
+    <!-- Soft shadow -->
+    <path
+        android:fillColor="#16795548"
+        android:pathData="M23,125 A57,7 0,1 0,137 125 A57,7 0,1 0,23 125 Z" />
+
+    <!-- Vintage envelope -->
+    <group
+        android:pivotX="80"
+        android:pivotY="75"
+        android:rotation="-7">
+
+        <path
+            android:fillColor="#C7AA87"
+            android:strokeColor="#B79B79"
+            android:strokeWidth="1"
+            android:pathData="M19,49 L141,49 L141,111 Q141,116 136,116 L24,116 Q19,116 19,111 Z" />
+
+        <!-- Open flap -->
+        <path
+            android:fillColor="#EADCC7"
+            android:strokeColor="#B79B79"
+            android:strokeWidth="1"
+            android:pathData="M19,49 L80,12 L141,49 Z" />
+
+        <!-- Envelope folds -->
+        <path
+            android:fillColor="#F8E9D4"
+            android:strokeColor="#B79B79"
+            android:strokeWidth="1"
+            android:pathData="M20,50 L80,91 L140,50 L140,115 L20,115 Z" />
+
+        <path
+            android:fillColor="#EADCC7"
+            android:strokeColor="#B79B79"
+            android:strokeWidth="1"
+            android:pathData="M20,115 L80,73 L140,115 Z" />
+
+    </group>
+
+    <!-- Golden sparkles -->
+    <path
+        android:fillColor="#B99B65"
+        android:pathData="M143,12 L146,21 L155,24 L146,27 L143,36 L140,27 L131,24 L140,21 Z" />
+
+    <path
+        android:fillColor="#B99B65"
+        android:pathData="M17,17 L19,23 L25,25 L19,27 L17,33 L15,27 L9,25 L15,23 Z" />
+
+    <path
+        android:fillColor="#B99B65"
+        android:pathData="M149,47 A2,2 0,1 0,153 47 A2,2 0,1 0,149 47 Z" />
+
+</vector>

@@ -36,8 +36,18 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import androidx.room.withTransaction
 import androidx.activity.result.contract.ActivityResultContracts
+import com.example.letterature.ui.SavedLetterViewer
 
 class LetterCollectionActivity : AppCompatActivity() {
+
+    companion object {
+
+        const val EXTRA_COLLECTION_TAB =
+            "extra_collection_tab"
+
+        const val STATE_COLLECTION_TAB =
+            "state_collection_tab"
+    }
 
     private lateinit var letterDao: LetterDao
 
@@ -154,15 +164,36 @@ class LetterCollectionActivity : AppCompatActivity() {
         initializeViews()
         setupListeners()
 
-        // Open Drafts by default.
-        loadLetters(CollectionTab.DRAFTS)
+        val requestedTab =
+            savedInstanceState?.getString(
+                STATE_COLLECTION_TAB
+            ) ?: intent.getStringExtra(
+                EXTRA_COLLECTION_TAB
+            )
+
+        val initialTab =
+            CollectionTab.entries.firstOrNull {
+                it.name == requestedTab
+            } ?: CollectionTab.DRAFTS
+
+        loadLetters(initialTab)
+    }
+
+    override fun onSaveInstanceState(outState: Bundle) {
+
+        outState.putString(
+            STATE_COLLECTION_TAB,
+            selectedTab.name
+        )
+
+        super.onSaveInstanceState(outState)
     }
 
     // WINDOW INSETS
 
     private fun setupWindowInsets() {
 
-        val root = findViewById<LinearLayout>(R.id.main)
+        val root = findViewById<LinearLayout>(R.id.savedScreen)
 
         val originalLeft = root.paddingLeft
         val originalTop = root.paddingTop
@@ -1041,50 +1072,16 @@ class LetterCollectionActivity : AppCompatActivity() {
 
     private fun showLetter(letter: LetterEntity) {
 
-        if (letter.isDraft) {
+        if (letter.isDraft) return
 
-            val draftDetails = """
-                ${letter.message.ifBlank { "Unfinished stationery" }}
+        SavedLetterViewer.show(
 
-                Stationery: ${letter.stationeryId}
-                Font: ${letter.fontId}
-                Font size: ${letter.fontSize}
+            activity = this,
 
-                Saved: ${formatDate(letter.createdAt)}
-            """.trimIndent()
+            letter = letter,
 
-            AlertDialog.Builder(this)
-
-                .setTitle("Saved draft")
-
-                .setMessage(draftDetails)
-
-                .setPositiveButton("Close", null)
-
-                .show()
-
-            return
-        }
-
-        val letterDetails = """
-            From: ${letter.senderName}
-            To: ${letter.recipientName}
-            Date: ${formatDate(letter.createdAt)}
-
-            ${letter.message}
-
-            Stationery: ${letter.stationeryId}
-        """.trimIndent()
-
-        AlertDialog.Builder(this)
-
-            .setTitle("💌 Letter")
-
-            .setMessage(letterDetails)
-
-            .setPositiveButton("Close", null)
-
-            .show()
+            letterDao = letterDao
+        )
     }
 
     // FORMAT DATE
