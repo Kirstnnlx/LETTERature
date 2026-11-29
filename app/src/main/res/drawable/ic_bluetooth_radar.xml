@@ -1,0 +1,55 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="48dp"
+    android:height="48dp"
+    android:viewportWidth="64"
+    android:viewportHeight="64">
+
+    <group
+        android:rotation="-9"
+        android:pivotX="32"
+        android:pivotY="32">
+
+        <!-- Dusty blue body -->
+
+        <path
+            android:pathData="M30,5 H31 Q49,5 49,23 V41 Q49,59 31,59 H30 Q12,59 12,41 V23 Q12,5 30,5 Z"
+            android:fillColor="#AEC5D9"
+            android:strokeColor="#7795AC"
+            android:strokeWidth="1.4" />
+
+        <!-- Inner decorative border -->
+
+        <path
+            android:pathData="M30,9 H31 Q45,9 45,23 V41 Q45,55 31,55 H30 Q16,55 16,41 V23 Q16,9 30,9 Z"
+            android:fillColor="#00000000"
+            android:strokeColor="#E4EDF2"
+            android:strokeWidth="1.1" />
+
+        <!-- Bluetooth symbol -->
+
+        <path
+            android:pathData="M30,15 V49 L41,39 L21,23 M30,15 L41,25 L21,41"
+            android:fillColor="#00000000"
+            android:strokeColor="#FFF7EF"
+            android:strokeWidth="3"
+            android:strokeLineCap="round"
+            android:strokeLineJoin="round" />
+
+    </group>
+
+    <!-- Golden sparkles -->
+
+    <path
+        android:pathData="M53,6 Q54,10 58,11 Q54,12 53,16 Q52,12 48,11 Q52,10 53,6 Z"
+        android:fillColor="#C6A267" />
+
+    <path
+        android:pathData="M8,42 Q9,45 12,46 Q9,47 8,50 Q7,47 4,46 Q7,45 8,42 Z"
+        android:fillColor="#C6A267" />
+
+    <path
+        android:pathData="M55,46 Q56,48 58,49 Q56,50 55,52 Q54,50 52,49 Q54,48 55,46 Z"
+        android:fillColor="#C6A267" />
+
+</vector>

@@ -6,89 +6,128 @@
     android:layout_width="match_parent"
     android:layout_height="match_parent"
     android:orientation="vertical"
-    android:background="#30223F"
+    android:background="#F7F2EB"
     tools:context=".BluetoothRadarActivity">
 
-    <!-- TOP NAVIGATION -->
+    <!-- HEADER -->
 
     <LinearLayout
+        android:id="@+id/radarHeader"
         android:layout_width="match_parent"
-        android:layout_height="56dp"
+        android:layout_height="wrap_content"
+        android:layout_marginStart="20dp"
+        android:layout_marginEnd="20dp"
+        android:layout_marginTop="16dp"
         android:orientation="horizontal"
-        android:gravity="center_vertical"
-        android:paddingHorizontal="16dp">
+        android:gravity="center_vertical">
 
-        <Button
+        <androidx.appcompat.widget.AppCompatButton
             android:id="@+id/radarBackButton"
-            android:layout_width="72dp"
+            android:layout_width="48dp"
             android:layout_height="48dp"
-            android:backgroundTint="#30223F"
-            android:text="Back"
-            android:textAllCaps="false"
-            android:textColor="#F8EDE7"/>
+            android:background="?attr/selectableItemBackgroundBorderless"
+            android:backgroundTint="@null"
+            android:stateListAnimator="@null"
+            android:minWidth="0dp"
+            android:minHeight="0dp"
+            android:padding="11dp"
+            android:drawableStart="@drawable/ic_arrow_left"
+            android:gravity="center"
+            android:contentDescription="Go back" />
 
-        <TextView
+        <LinearLayout
             android:layout_width="0dp"
             android:layout_height="wrap_content"
             android:layout_weight="1"
-            android:gravity="center"
-            android:fontFamily="serif"
-            android:text="Send to..."
-            android:textColor="#F8EDE7"
-            android:textSize="24sp"
-            android:textStyle="bold"/>
+            android:layout_marginStart="8dp"
+            android:layout_marginEnd="8dp"
+            android:orientation="vertical"
+            android:gravity="center">
 
-        <Space
-            android:layout_width="72dp"
-            android:layout_height="48dp"/>
+            <TextView
+                android:id="@+id/radarTitle"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:gravity="center"
+                android:fontFamily="serif"
+                android:includeFontPadding="false"
+                android:text="Find your recipient"
+                android:textColor="#382B25"
+                android:textSize="23sp"
+                android:textStyle="bold" />
+
+            <TextView
+                android:id="@+id/radarSubtitle"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="5dp"
+                android:gravity="center"
+                android:text="Find nearby devices"
+                android:textColor="#927B6C"
+                android:textSize="12sp" />
+
+        </LinearLayout>
+
+        <ImageView
+            android:id="@+id/radarHeaderIcon"
+            android:layout_width="48dp"
+            android:layout_height="48dp"
+            android:src="@drawable/ic_bluetooth_radar"
+            android:scaleType="fitCenter"
+            android:importantForAccessibility="no" />
 
     </LinearLayout>
 
-    <!-- RADAR SUBTITLE -->
-
-    <TextView
-        android:id="@+id/radarSubtitle"
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:gravity="center"
-        android:paddingHorizontal="16dp"
-        android:paddingTop="8dp"
-        android:text="Find nearby devices"
-        android:textColor="#D3BEDD"
-        android:textSize="14sp"/>
-
     <!-- RADAR WORKSPACE -->
 
-    <FrameLayout
-        android:id="@+id/radarContainer"
+    <LinearLayout
+        android:id="@+id/radarWorkspace"
         android:layout_width="match_parent"
         android:layout_height="0dp"
-        android:layout_weight="1"
-        android:padding="16dp">
+        android:layout_weight="1.1"
+        android:layout_marginStart="20dp"
+        android:layout_marginEnd="20dp"
+        android:layout_marginTop="18dp"
+        android:orientation="vertical"
+        android:background="@drawable/bg_memory_preview"
+        android:padding="8dp">
+
+        <FrameLayout
+            android:id="@+id/radarContainer"
+            android:layout_width="match_parent"
+            android:layout_height="0dp"
+            android:layout_weight="1"
+            android:padding="4dp">
+
+            <TextView
+                android:id="@+id/radarPlaceholder"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_gravity="center"
+                android:fontFamily="serif"
+                android:text="Bluetooth Radar"
+                android:textColor="#943D46"
+                android:textSize="20sp" />
+
+        </FrameLayout>
+
+        <!-- SCANNING STATUS -->
 
         <TextView
-            android:id="@+id/radarPlaceholder"
-            android:layout_width="wrap_content"
+            android:id="@+id/radarStatusText"
+            android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_gravity="center"
-            android:text="Bluetooth Radar"
-            android:fontFamily="serif"
-            android:textColor="#E9A8C4"
-            android:textSize="20sp"/>
+            android:gravity="center"
+            android:paddingStart="8dp"
+            android:paddingEnd="8dp"
+            android:paddingTop="6dp"
+            android:paddingBottom="10dp"
+            android:accessibilityLiveRegion="polite"
+            android:text="Ready to scan"
+            android:textColor="#943D46"
+            android:textSize="12sp" />
 
-    </FrameLayout>
-
-    <!-- SCANNING STATUS -->
-
-    <TextView
-        android:id="@+id/radarStatusText"
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:gravity="center"
-        android:padding="16dp"
-        android:text="Ready to scan"
-        android:textColor="#E9A8C4"
-        android:textSize="14sp"/>
+    </LinearLayout>
 
     <!-- NEARBY DEVICES PANEL -->
 
@@ -96,84 +135,142 @@
         android:id="@+id/nearbyDevicesPanel"
         android:layout_width="match_parent"
         android:layout_height="0dp"
-        android:layout_weight="0.85"
+        android:layout_weight="1"
         android:orientation="vertical"
-        android:background="#F8F4EF"
-        android:padding="20dp">
+        android:paddingStart="20dp"
+        android:paddingEnd="20dp"
+        android:paddingTop="16dp"
+        android:paddingBottom="4dp">
 
-        <TextView
-            android:id="@+id/nearbyDevicesTitle"
+        <!-- DEVICE HEADING AND COMPACT SCAN BUTTON -->
+
+        <LinearLayout
+            android:id="@+id/nearbyDevicesHeader"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:fontFamily="serif"
-            android:text="Nearby devices"
-            android:textColor="#382B25"
-            android:textSize="22sp"
-            android:textStyle="bold"/>
+            android:orientation="horizontal"
+            android:gravity="center_vertical">
 
-        <TextView
-            android:id="@+id/deviceCountText"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="4dp"
-            android:text="No devices found yet"
-            android:textColor="#795548"
-            android:textSize="13sp"/>
+            <LinearLayout
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:orientation="vertical">
 
-        <!-- DEVICE LIST -->
+                <TextView
+                    android:id="@+id/nearbyDevicesTitle"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:fontFamily="serif"
+                    android:includeFontPadding="false"
+                    android:text="Nearby devices"
+                    android:textColor="#382B25"
+                    android:textSize="22sp" />
+
+                <TextView
+                    android:id="@+id/deviceCountText"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="5dp"
+                    android:text="No devices found yet"
+                    android:textColor="#927B6C"
+                    android:textSize="12sp" />
+
+            </LinearLayout>
+
+            <!-- COMPACT SCAN / STOP BUTTON -->
+
+            <androidx.appcompat.widget.AppCompatButton
+                android:id="@+id/scanAgainButton"
+                android:layout_width="wrap_content"
+                android:layout_height="48dp"
+                android:layout_marginStart="8dp"
+                android:minWidth="88dp"
+                android:maxWidth="132dp"
+                android:minHeight="0dp"
+                android:paddingStart="10dp"
+                android:paddingEnd="10dp"
+                android:paddingTop="4dp"
+                android:paddingBottom="4dp"
+                android:background="@drawable/bg_incoming_decline"
+                android:backgroundTint="@null"
+                android:stateListAnimator="@null"
+                android:gravity="center"
+                android:text="Scan again"
+                android:textAllCaps="false"
+                android:textColor="#943D46"
+                android:textSize="12sp"
+                android:textStyle="bold" />
+
+        </LinearLayout>
+
+        <!-- SCROLLABLE DEVICE LIST -->
 
         <ScrollView
             android:id="@+id/nearbyDevicesScrollView"
             android:layout_width="match_parent"
             android:layout_height="0dp"
             android:layout_weight="1"
-            android:layout_marginTop="12dp"
-            android:fillViewport="true">
+            android:layout_marginTop="10dp"
+            android:fillViewport="true"
+            android:clipToPadding="false"
+            android:overScrollMode="never"
+            android:scrollbars="none">
 
             <LinearLayout
                 android:id="@+id/nearbyDevicesContainer"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:orientation="vertical">
+                android:orientation="vertical"
+                android:paddingBottom="4dp">
 
                 <TextView
                     android:id="@+id/radarEmptyState"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:gravity="center"
-                    android:padding="24dp"
-                    android:text="Scan for nearby Bluetooth devices to send your note."
-                    android:textColor="#795548"
-                    android:textSize="14sp"/>
+                    android:padding="20dp"
+                    android:text="Scan for nearby Bluetooth devices."
+                    android:textColor="#927B6C"
+                    android:textSize="13sp" />
 
             </LinearLayout>
 
         </ScrollView>
 
-        <!-- SCAN BUTTON -->
+    </LinearLayout>
 
-        <Button
+    <!-- FIXED PRIMARY CONNECTION ACTION -->
+
+    <LinearLayout
+        android:id="@+id/radarActionContainer"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="vertical"
+        android:paddingStart="20dp"
+        android:paddingEnd="20dp"
+        android:paddingTop="10dp"
+        android:paddingBottom="16dp">
+
+        <androidx.appcompat.widget.AppCompatButton
             android:id="@+id/connectRecipientButton"
             android:layout_width="match_parent"
-            android:layout_height="52dp"
-            android:layout_marginTop="12dp"
-            android:backgroundTint="#BD365E"
+            android:layout_height="50dp"
+            android:background="@drawable/bg_incoming_accept"
+            android:backgroundTint="@null"
+            android:stateListAnimator="@null"
             android:enabled="false"
+            android:minHeight="0dp"
+            android:paddingStart="16dp"
+            android:paddingEnd="16dp"
+            android:gravity="center"
+            android:singleLine="true"
+            android:ellipsize="end"
             android:text="Select a recipient"
             android:textAllCaps="false"
-            android:textColor="#FFFFFF"
-            android:textSize="14sp" />
-
-        <Button
-            android:id="@+id/scanAgainButton"
-            android:layout_width="match_parent"
-            android:layout_height="52dp"
-            android:layout_marginTop="12dp"
-            android:backgroundTint="#BD365E"
-            android:text="Scan for devices"
-            android:textAllCaps="false"
-            android:textColor="#FFFFFF"
-            android:textSize="15sp"/>
+            android:textColor="#FFF7EF"
+            android:textSize="14sp"
+            android:textStyle="bold" />
 
     </LinearLayout>
 

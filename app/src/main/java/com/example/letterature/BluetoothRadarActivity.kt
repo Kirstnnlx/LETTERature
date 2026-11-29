@@ -29,11 +29,22 @@ import android.provider.Settings
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.IntentFilter
+import android.graphics.Canvas
+import android.graphics.Paint
+import android.graphics.RectF
+import android.graphics.Typeface
+import android.graphics.ColorFilter
+import android.graphics.PixelFormat
+import android.graphics.drawable.Drawable
+import android.view.Gravity
+import android.widget.ImageView
+import android.graphics.drawable.ColorDrawable
+import android.view.WindowManager
+import androidx.appcompat.widget.AppCompatButton
 
 class BluetoothRadarActivity : AppCompatActivity() {
 
     companion object {
-
         const val EXTRA_RECIPIENT_NAME =
             "extra_recipient_name"
 
@@ -42,7 +53,6 @@ class BluetoothRadarActivity : AppCompatActivity() {
     }
 
     private lateinit var discoveryManager: BluetoothDiscoveryManager
-
     private lateinit var connectionManager: BluetoothConnectionManager
 
     private lateinit var radarContainer: FrameLayout
@@ -50,7 +60,6 @@ class BluetoothRadarActivity : AppCompatActivity() {
 
     private lateinit var backButton: Button
     private lateinit var scanAgainButton: Button
-
     private lateinit var connectRecipientButton: Button
 
     private lateinit var radarStatusText: TextView
@@ -65,12 +74,11 @@ class BluetoothRadarActivity : AppCompatActivity() {
         linkedMapOf<String, BluetoothDevice>()
 
     private var isScanning = false
-
     private var hasStartedInitialScan = false
-
     private var selectedDevice: BluetoothDevice? = null
-
     private var isConnecting = false
+
+    // BLUETOOTH STATE RECEIVER
 
     private val bluetoothStateReceiver =
         object : BroadcastReceiver() {
@@ -94,7 +102,6 @@ class BluetoothRadarActivity : AppCompatActivity() {
                     BluetoothAdapter.STATE_OFF -> {
 
                         if (isConnecting) {
-
                             showConnectionFailure(
                                 "Bluetooth was turned off."
                             )
@@ -113,6 +120,8 @@ class BluetoothRadarActivity : AppCompatActivity() {
 
                         scanAgainButton.text =
                             "Scan again"
+
+                        updateScanButtonAppearance()
                     }
                 }
             }
@@ -146,7 +155,6 @@ class BluetoothRadarActivity : AppCompatActivity() {
                     }
 
                 if (permanentlyDenied) {
-
                     showPermissionSettingsDialog()
                 }
             }
@@ -168,6 +176,8 @@ class BluetoothRadarActivity : AppCompatActivity() {
                 showBluetoothDisabledState()
             }
         }
+
+    // BLUETOOTH DISABLED STATE
 
     private fun showBluetoothDisabledState() {
 
@@ -199,7 +209,11 @@ class BluetoothRadarActivity : AppCompatActivity() {
             "Enable Bluetooth to send letters " +
                     "to nearby devices."
         )
+
+        updateScanButtonAppearance()
     }
+
+    // PERMISSION DENIED STATE
 
     private fun showPermissionDeniedState() {
 
@@ -231,18 +245,20 @@ class BluetoothRadarActivity : AppCompatActivity() {
             "LETTERature needs Bluetooth permissions " +
                     "to discover and connect to nearby devices."
         )
+
+        updateScanButtonAppearance()
     }
+
 
     private fun showPermissionSettingsDialog() {
 
-        AlertDialog.Builder(this)
-            .setTitle("Bluetooth permissions required")
-            .setMessage(
-                "Please allow the required permissions " +
-                        "in LETTERature's app settings."
-            )
-            .setNegativeButton("Cancel", null)
-            .setPositiveButton("Open Settings") { _, _ ->
+        showRadarDialog(
+            title = "Bluetooth access needed",
+            message = "Please allow the required Bluetooth " +
+                    "permissions in LETTERature's app settings.",
+            positiveText = "Open Settings",
+            negativeText = "Cancel",
+            onPositive = {
 
                 val intent = Intent(
                     Settings.ACTION_APPLICATION_DETAILS_SETTINGS
@@ -253,8 +269,10 @@ class BluetoothRadarActivity : AppCompatActivity() {
 
                 startActivity(intent)
             }
-            .show()
+        )
     }
+
+    // ACTIVITY CREATION
 
     override fun onCreate(savedInstanceState: Bundle?) {
 
@@ -275,6 +293,7 @@ class BluetoothRadarActivity : AppCompatActivity() {
         setupRadar()
         setupListeners()
         updateConnectButton()
+        updateScanButtonAppearance()
     }
 
     // WINDOW INSETS
@@ -348,29 +367,90 @@ class BluetoothRadarActivity : AppCompatActivity() {
         radarContainer.addView(radarView)
     }
 
+    // COMPACT SCAN BUTTON APPEARANCE
+
+    private fun updateScanButtonAppearance() {
+
+        val currentText =
+            scanAgainButton.text.toString()
+
+        val iconRes = when {
+
+            isScanning -> {
+
+                scanAgainButton.text = "Stop scan"
+
+                R.drawable.ic_scan_stop
+            }
+
+            currentText == "Turn on Bluetooth" ||
+                    currentText == "Enable" -> {
+
+                scanAgainButton.text = "Enable"
+
+                0
+            }
+
+            currentText == "Grant permissions" ||
+                    currentText == "Allow" -> {
+
+                scanAgainButton.text = "Allow"
+
+                0
+            }
+
+            else -> {
+
+                scanAgainButton.text = "Scan again"
+
+                R.drawable.ic_scan_refresh
+            }
+        }
+
+        scanAgainButton
+            .setCompoundDrawablesRelativeWithIntrinsicBounds(
+                iconRes,
+                0,
+                0,
+                0
+            )
+
+        scanAgainButton.compoundDrawablePadding = dp(5)
+
+        scanAgainButton.contentDescription = when {
+
+            isScanning ->
+                "Stop Bluetooth scanning"
+
+            scanAgainButton.text.toString() == "Enable" ->
+                "Turn on Bluetooth"
+
+            scanAgainButton.text.toString() == "Allow" ->
+                "Grant Bluetooth permissions"
+
+            else ->
+                "Scan for nearby Bluetooth devices"
+        }
+    }
+
     // BUTTON LISTENERS
 
     private fun setupListeners() {
 
         backButton.setOnClickListener {
-
             finish()
         }
 
         scanAgainButton.setOnClickListener {
 
             if (isScanning) {
-
                 stopBluetoothScan()
-
             } else {
-
                 startBluetoothScan()
             }
         }
 
         connectRecipientButton.setOnClickListener {
-
             connectToRecipient()
         }
     }
@@ -417,7 +497,6 @@ class BluetoothRadarActivity : AppCompatActivity() {
             onDeviceFound = { device ->
 
                 if (isScanning) {
-
                     addDiscoveredDevice(device)
                 }
             },
@@ -430,7 +509,6 @@ class BluetoothRadarActivity : AppCompatActivity() {
                         discoveryManager.getBluetoothAdapter()
 
                     if (adapter?.isDiscovering == false) {
-
                         finishBluetoothScan()
                     }
                 }
@@ -566,7 +644,11 @@ class BluetoothRadarActivity : AppCompatActivity() {
                 displayDiscoveredDevices()
             }
         }
+
+        updateScanButtonAppearance()
     }
+
+    // LOAD PREVIOUSLY PAIRED DEVICES
 
     @Suppress("MissingPermission")
     private fun loadPairedDevices() {
@@ -618,14 +700,10 @@ class BluetoothRadarActivity : AppCompatActivity() {
 
         discoveredDevices[address] = device
 
-        // Display the device on the radar.
-
         radarView.addDevice(
             address = address,
             name = deviceName
         )
-
-        // Update the nearby devices list.
 
         if (isNewDevice) {
 
@@ -648,7 +726,6 @@ class BluetoothRadarActivity : AppCompatActivity() {
 
         val pairedOnlyCount =
             pairedDevices.keys.count { address ->
-
                 !discoveredDevices.containsKey(address)
             }
 
@@ -681,74 +758,429 @@ class BluetoothRadarActivity : AppCompatActivity() {
                     "Previously paired · Not detected"
             }
 
+            val iconColor = when {
+
+                isNearby && isPaired -> "#AEC5D9"
+
+                isNearby -> "#C7D0AF"
+
+                else -> "#D5B88D"
+            }
+
+            // CARD BACKGROUND
+
             val cardBackground = GradientDrawable().apply {
 
-                cornerRadius = dp(14).toFloat()
+                cornerRadius = dp(16).toFloat()
 
                 setColor(
                     Color.parseColor(
-                        if (isSelected) "#F5DFE7"
-                        else "#FFFFFF"
+                        if (isSelected) "#EEE0DD"
+                        else "#FFFCF7"
                     )
                 )
 
                 setStroke(
                     dp(if (isSelected) 2 else 1),
                     Color.parseColor(
-                        if (isSelected) "#BD365E"
-                        else "#E4DAD3"
+                        if (isSelected) "#943D46"
+                        else "#DFD1C5"
                     )
                 )
             }
 
-            val deviceRow = TextView(this).apply {
+            // MAIN DEVICE CARD
 
-                text = if (isSelected) {
+            val deviceRow = LinearLayout(this).apply {
 
-                    "$deviceName\n$deviceStatus\nSelected recipient"
+                orientation = LinearLayout.HORIZONTAL
 
-                } else {
-
-                    "$deviceName\n$deviceStatus"
-                }
-
-                textSize = 15f
-
-                setTextColor(
-                    Color.parseColor("#382B25")
-                )
+                gravity = Gravity.CENTER_VERTICAL
 
                 background = cardBackground
 
+                minimumHeight = dp(66)
+
                 setPadding(
-                    dp(16),
-                    dp(14),
-                    dp(16),
-                    dp(14)
+                    dp(12),
+                    dp(10),
+                    dp(12),
+                    dp(10)
                 )
 
-                layoutParams =
-                    LinearLayout.LayoutParams(
-                        LinearLayout.LayoutParams.MATCH_PARENT,
-                        LinearLayout.LayoutParams.WRAP_CONTENT
-                    ).apply {
-
-                        bottomMargin = dp(8)
-                    }
+                layoutParams = LinearLayout.LayoutParams(
+                    LinearLayout.LayoutParams.MATCH_PARENT,
+                    LinearLayout.LayoutParams.WRAP_CONTENT
+                ).apply {
+                    bottomMargin = dp(8)
+                }
 
                 isClickable = true
 
                 isFocusable = true
 
-                setOnClickListener {
+                this.isSelected = isSelected
 
+                contentDescription =
+                    "$deviceName, $deviceStatus" +
+                            if (isSelected) ", Selected recipient"
+                            else ""
+
+                setOnClickListener {
                     selectRecipient(device)
                 }
             }
 
+            // COLORED DEVICE ILLUSTRATION
+
+            val deviceIcon = ImageView(this).apply {
+
+                layoutParams = LinearLayout.LayoutParams(
+                    dp(42),
+                    dp(42)
+                ).apply {
+                    marginEnd = dp(10)
+                }
+
+                setImageDrawable(
+                    createRadarDeviceIcon(iconColor)
+                )
+
+                scaleType = ImageView.ScaleType.FIT_CENTER
+
+                importantForAccessibility =
+                    View.IMPORTANT_FOR_ACCESSIBILITY_NO
+            }
+
+            // DEVICE INFORMATION
+
+            val informationContainer = LinearLayout(this).apply {
+
+                orientation = LinearLayout.VERTICAL
+
+                gravity = Gravity.CENTER_VERTICAL
+
+                layoutParams = LinearLayout.LayoutParams(
+                    0,
+                    LinearLayout.LayoutParams.WRAP_CONTENT,
+                    1f
+                )
+            }
+
+            // DEVICE NAME
+
+            val nameText = TextView(this).apply {
+
+                text = deviceName
+
+                textSize = 15f
+
+                typeface = Typeface.create(
+                    "sans-serif-medium",
+                    Typeface.NORMAL
+                )
+
+                setTextColor(
+                    Color.parseColor("#382B25")
+                )
+
+                maxLines = 1
+
+                ellipsize =
+                    android.text.TextUtils.TruncateAt.END
+            }
+
+            // DEVICE STATUS
+
+            val statusText = TextView(this).apply {
+
+                text = deviceStatus
+
+                textSize = 11f
+
+                typeface = Typeface.create(
+                    "sans-serif",
+                    Typeface.NORMAL
+                )
+
+                setTextColor(
+                    Color.parseColor("#795548")
+                )
+
+                maxLines = 2
+
+                layoutParams = LinearLayout.LayoutParams(
+                    LinearLayout.LayoutParams.MATCH_PARENT,
+                    LinearLayout.LayoutParams.WRAP_CONTENT
+                ).apply {
+                    topMargin = dp(4)
+                }
+            }
+
+            informationContainer.addView(nameText)
+
+            informationContainer.addView(statusText)
+
+            // SELECTION INDICATOR
+
+            val selectionIndicator = TextView(this).apply {
+
+                layoutParams = LinearLayout.LayoutParams(
+                    dp(22),
+                    dp(22)
+                ).apply {
+                    marginStart = dp(10)
+                }
+
+                gravity = Gravity.CENTER
+
+                includeFontPadding = false
+
+                text =
+                    if (isSelected) "✓"
+                    else ""
+
+                textSize = 13f
+
+                typeface = Typeface.DEFAULT_BOLD
+
+                setTextColor(
+                    Color.parseColor("#FFF7EF")
+                )
+
+                background = GradientDrawable().apply {
+
+                    shape = GradientDrawable.OVAL
+
+                    setColor(
+                        if (isSelected)
+                            Color.parseColor("#943D46")
+                        else
+                            Color.TRANSPARENT
+                    )
+
+                    setStroke(
+                        dp(1),
+                        Color.parseColor(
+                            if (isSelected) "#943D46"
+                            else "#C9B5A2"
+                        )
+                    )
+                }
+
+                importantForAccessibility =
+                    View.IMPORTANT_FOR_ACCESSIBILITY_NO
+            }
+
+            // ASSEMBLE CARD
+
+            deviceRow.addView(deviceIcon)
+
+            deviceRow.addView(informationContainer)
+
+            deviceRow.addView(selectionIndicator)
+
             nearbyDevicesContainer.addView(deviceRow)
         }
     }
+
+    // VINTAGE DEVICE ILLUSTRATION
+
+    private fun createRadarDeviceIcon(
+        bodyColor: String
+    ): Drawable {
+
+        return object : Drawable() {
+
+            private val paint =
+                Paint(Paint.ANTI_ALIAS_FLAG)
+
+            override fun draw(canvas: Canvas) {
+
+                canvas.save()
+
+                val scale =
+                    minOf(
+                        bounds.width(),
+                        bounds.height()
+                    ) / 48f
+
+                canvas.translate(
+                    bounds.exactCenterX() - 24f * scale,
+                    bounds.exactCenterY() - 24f * scale
+                )
+
+                canvas.scale(scale, scale)
+
+                paint.style = Paint.Style.FILL
+
+                // SOFT CIRCULAR BACKGROUND
+
+                paint.color =
+                    Color.parseColor("#F1E9DE")
+
+                canvas.drawCircle(
+                    24f,
+                    24f,
+                    22f,
+                    paint
+                )
+
+                // SLIGHTLY TILTED PHONE
+
+                canvas.save()
+
+                canvas.rotate(-7f, 24f, 24f)
+
+                val phoneBody =
+                    RectF(11f, 4f, 37f, 44f)
+
+                paint.color =
+                    Color.parseColor(bodyColor)
+
+                canvas.drawRoundRect(
+                    phoneBody,
+                    5f,
+                    5f,
+                    paint
+                )
+
+                // PHONE OUTLINE
+
+                paint.style = Paint.Style.STROKE
+
+                paint.strokeWidth = 1f
+
+                paint.color =
+                    Color.parseColor("#927B6C")
+
+                canvas.drawRoundRect(
+                    phoneBody,
+                    5f,
+                    5f,
+                    paint
+                )
+
+                // PHONE SCREEN
+
+                paint.style = Paint.Style.FILL
+
+                paint.color =
+                    Color.parseColor("#FFF7EF")
+
+                canvas.drawRoundRect(
+                    RectF(14f, 10f, 34f, 36f),
+                    2f,
+                    2f,
+                    paint
+                )
+
+                // LITTLE ENVELOPE
+
+                val envelope =
+                    RectF(17f, 18f, 31f, 28f)
+
+                paint.color =
+                    Color.parseColor(bodyColor)
+
+                canvas.drawRoundRect(
+                    envelope,
+                    1.5f,
+                    1.5f,
+                    paint
+                )
+
+                paint.style = Paint.Style.STROKE
+
+                paint.strokeWidth = 0.7f
+
+                paint.color =
+                    Color.parseColor("#927B6C")
+
+                canvas.drawRoundRect(
+                    envelope,
+                    1.5f,
+                    1.5f,
+                    paint
+                )
+
+                canvas.drawLine(
+                    17f, 18f,
+                    24f, 23f,
+                    paint
+                )
+
+                canvas.drawLine(
+                    24f, 23f,
+                    31f, 18f,
+                    paint
+                )
+
+                // SPEAKER AND HOME INDICATOR
+
+                paint.strokeCap = Paint.Cap.ROUND
+
+                paint.strokeWidth = 1.2f
+
+                canvas.drawLine(
+                    22f, 7f,
+                    26f, 7f,
+                    paint
+                )
+
+                canvas.drawLine(
+                    22f, 40f,
+                    26f, 40f,
+                    paint
+                )
+
+                canvas.restore()
+
+                // GOLDEN SPARKLE
+
+                paint.color =
+                    Color.parseColor("#C6A267")
+
+                paint.strokeWidth = 1.5f
+
+                canvas.drawLine(
+                    41f, 4f,
+                    41f, 12f,
+                    paint
+                )
+
+                canvas.drawLine(
+                    37f, 8f,
+                    45f, 8f,
+                    paint
+                )
+
+                canvas.restore()
+            }
+
+            override fun getIntrinsicWidth(): Int =
+                dp(48)
+
+            override fun getIntrinsicHeight(): Int =
+                dp(48)
+
+            override fun setAlpha(alpha: Int) {
+                paint.alpha = alpha
+            }
+
+            override fun setColorFilter(
+                colorFilter: ColorFilter?
+            ) {
+                paint.colorFilter = colorFilter
+            }
+
+            @Suppress("DEPRECATION")
+            override fun getOpacity(): Int =
+                PixelFormat.TRANSLUCENT
+        }
+    }
+
+    // SELECT RECIPIENT
 
     @Suppress("MissingPermission")
     private fun selectRecipient(
@@ -758,7 +1190,6 @@ class BluetoothRadarActivity : AppCompatActivity() {
         if (isConnecting || !hasRequiredPermissions()) return
 
         if (isScanning) {
-
             stopBluetoothScan()
         }
 
@@ -777,6 +1208,8 @@ class BluetoothRadarActivity : AppCompatActivity() {
 
         displayDiscoveredDevices()
     }
+
+    // UPDATE CONNECTION BUTTON
 
     @Suppress("MissingPermission")
     private fun updateConnectButton() {
@@ -805,6 +1238,9 @@ class BluetoothRadarActivity : AppCompatActivity() {
                 "Connect to $deviceName"
         }
     }
+
+    // CONNECT TO SELECTED RECIPIENT
+
 
     @Suppress("MissingPermission")
     private fun connectToRecipient() {
@@ -839,23 +1275,25 @@ class BluetoothRadarActivity : AppCompatActivity() {
 
         if (connectionManager.isConnected()) {
 
-            AlertDialog.Builder(this)
-                .setTitle("Switch recipient?")
-                .setMessage(
-                    "Your current Bluetooth connection will be closed."
-                )
-                .setNegativeButton("Cancel", null)
-                .setPositiveButton("Connect") { _, _ ->
+            showRadarDialog(
+                title = "Switch recipient?",
+                message = "Your current Bluetooth connection " +
+                        "will be closed to connect to $deviceName.",
+                positiveText = "Connect",
+                negativeText = "Cancel",
+                onPositive = {
 
                     beginRecipientConnection(device)
                 }
-                .show()
+            )
 
         } else {
 
             beginRecipientConnection(device)
         }
     }
+
+    // BEGIN CONNECTION
 
     @Suppress("MissingPermission")
     private fun beginRecipientConnection(
@@ -868,7 +1306,6 @@ class BluetoothRadarActivity : AppCompatActivity() {
             device.name ?: "Unknown Device"
 
         if (isScanning) {
-
             stopBluetoothScan()
         }
 
@@ -938,6 +1375,348 @@ class BluetoothRadarActivity : AppCompatActivity() {
         )
     }
 
+
+    private fun showRadarDialog(
+        title: String,
+        message: String,
+        positiveText: String,
+        negativeText: String? = null,
+        cancelable: Boolean = true,
+        isSuccess: Boolean = false,
+        isError: Boolean = false,
+        onPositive: () -> Unit = {}
+    ) {
+
+        val container = LinearLayout(this).apply {
+
+            orientation = LinearLayout.VERTICAL
+
+            gravity = Gravity.CENTER_HORIZONTAL
+
+            setPadding(
+                dp(24),
+                dp(26),
+                dp(24),
+                dp(22)
+            )
+
+            background = GradientDrawable().apply {
+
+                cornerRadius = dp(26).toFloat()
+
+                setColor(
+                    Color.parseColor("#FFFCF7")
+                )
+
+                setStroke(
+                    dp(1),
+                    Color.parseColor("#DFD1C5")
+                )
+            }
+        }
+
+        // ILLUSTRATION
+
+        val illustrationContainer = FrameLayout(this).apply {
+
+            layoutParams = LinearLayout.LayoutParams(
+                dp(88),
+                dp(88)
+            )
+        }
+
+        val illustration = ImageView(this).apply {
+
+            layoutParams = FrameLayout.LayoutParams(
+                dp(80),
+                dp(80),
+                Gravity.CENTER
+            )
+
+            setImageResource(
+                R.drawable.ic_bluetooth_radar
+            )
+
+            scaleType = ImageView.ScaleType.FIT_CENTER
+
+            importantForAccessibility =
+                View.IMPORTANT_FOR_ACCESSIBILITY_NO
+        }
+
+        illustrationContainer.addView(illustration)
+
+        // CONNECTION STATUS INDICATOR
+
+        if (isSuccess || isError) {
+
+            val indicator = TextView(this).apply {
+
+                layoutParams = FrameLayout.LayoutParams(
+                    dp(30),
+                    dp(30),
+                    Gravity.BOTTOM or Gravity.END
+                )
+
+                text = if (isSuccess) "✓" else "!"
+
+                textSize = 17f
+
+                gravity = Gravity.CENTER
+
+                includeFontPadding = false
+
+                typeface = Typeface.DEFAULT_BOLD
+
+                setTextColor(
+                    Color.parseColor("#FFF7EF")
+                )
+
+                background = GradientDrawable().apply {
+
+                    shape = GradientDrawable.OVAL
+
+                    setColor(
+                        Color.parseColor(
+                            if (isSuccess) "#758D65"
+                            else "#943D46"
+                        )
+                    )
+
+                    setStroke(
+                        dp(2),
+                        Color.parseColor("#FFFCF7")
+                    )
+                }
+
+                importantForAccessibility =
+                    View.IMPORTANT_FOR_ACCESSIBILITY_NO
+            }
+
+            illustrationContainer.addView(indicator)
+        }
+
+        container.addView(illustrationContainer)
+
+        // SERIF HEADING
+
+        val titleText = TextView(this).apply {
+
+            text = title
+
+            textSize = 25f
+
+            gravity = Gravity.CENTER
+
+            typeface = Typeface.create(
+                "serif",
+                Typeface.BOLD
+            )
+
+            setTextColor(
+                Color.parseColor("#382B25")
+            )
+
+            layoutParams = LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT
+            ).apply {
+                topMargin = dp(14)
+            }
+        }
+
+        container.addView(titleText)
+
+        // DESCRIPTION
+
+        val messageText = TextView(this).apply {
+
+            text = message
+
+            textSize = 13f
+
+            gravity = Gravity.CENTER
+
+            setTextColor(
+                Color.parseColor("#795548")
+            )
+
+            setLineSpacing(
+                dp(3).toFloat(),
+                1f
+            )
+
+            layoutParams = LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT
+            ).apply {
+                topMargin = dp(10)
+            }
+        }
+
+        container.addView(messageText)
+
+        // DIALOG INSTANCE
+
+        val dialog = AlertDialog.Builder(this)
+            .setView(container)
+            .setCancelable(cancelable)
+            .create()
+
+        // BUTTON CONTAINER
+
+        val buttonContainer = LinearLayout(this).apply {
+
+            orientation = LinearLayout.HORIZONTAL
+
+            gravity = Gravity.CENTER
+
+            layoutParams = LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT
+            ).apply {
+                topMargin = dp(24)
+            }
+        }
+
+        // OPTIONAL SECONDARY BUTTON
+
+        if (negativeText != null) {
+
+            val negativeButton =
+                AppCompatButton(this).apply {
+
+                    text = negativeText
+
+                    textSize = 13f
+
+                    isAllCaps = false
+
+                    background = ContextCompat.getDrawable(
+                        this@BluetoothRadarActivity,
+                        R.drawable.bg_incoming_decline
+                    )
+
+                    backgroundTintList = null
+
+                    stateListAnimator = null
+
+                    minWidth = 0
+                    minimumWidth = 0
+
+                    setPadding(
+                        dp(8),
+                        0,
+                        dp(8),
+                        0
+                    )
+
+                    setTextColor(
+                        Color.parseColor("#943D46")
+                    )
+
+                    layoutParams = LinearLayout.LayoutParams(
+                        0,
+                        dp(48),
+                        1f
+                    ).apply {
+                        marginEnd = dp(10)
+                    }
+
+                    setOnClickListener {
+                        dialog.dismiss()
+                    }
+                }
+
+            buttonContainer.addView(negativeButton)
+        }
+
+        // PRIMARY BUTTON
+
+        val positiveButton =
+            AppCompatButton(this).apply {
+
+                text = positiveText
+
+                textSize = 14f
+
+                isAllCaps = false
+
+                typeface = Typeface.DEFAULT_BOLD
+
+                background = ContextCompat.getDrawable(
+                    this@BluetoothRadarActivity,
+                    R.drawable.bg_incoming_accept
+                )
+
+                backgroundTintList = null
+
+                stateListAnimator = null
+
+                minWidth = 0
+                minimumWidth = 0
+
+                setPadding(
+                    dp(8),
+                    0,
+                    dp(8),
+                    0
+                )
+
+                setTextColor(
+                    Color.parseColor("#FFF7EF")
+                )
+
+                layoutParams = LinearLayout.LayoutParams(
+                    0,
+                    dp(48),
+                    1f
+                )
+
+                setOnClickListener {
+
+                    dialog.dismiss()
+
+                    onPositive()
+                }
+            }
+
+        buttonContainer.addView(positiveButton)
+
+        container.addView(buttonContainer)
+
+        // DISPLAY DIALOG
+
+        dialog.show()
+
+        dialog.setCanceledOnTouchOutside(cancelable)
+
+        dialog.window?.apply {
+
+            setBackgroundDrawable(
+                ColorDrawable(Color.TRANSPARENT)
+            )
+
+            val dialogWidth = minOf(
+                resources.displayMetrics.widthPixels - dp(40),
+                dp(380)
+            )
+
+            setLayout(
+                dialogWidth,
+                WindowManager.LayoutParams.WRAP_CONTENT
+            )
+
+            addFlags(
+                WindowManager.LayoutParams.FLAG_DIM_BEHIND
+            )
+
+            setDimAmount(0.45f)
+        }
+    }
+
+    // CONNECTION SUCCESS
+
+
     @Suppress("MissingPermission")
     private fun showConnectionSuccess(
         deviceName: String
@@ -958,13 +1737,13 @@ class BluetoothRadarActivity : AppCompatActivity() {
         connectRecipientButton.alpha = 1f
         connectRecipientButton.text = "Connected"
 
-        AlertDialog.Builder(this)
-            .setTitle("Connection successful")
-            .setMessage(
-                "You are now connected to $deviceName."
-            )
-            .setCancelable(false)
-            .setPositiveButton("Done") { _, _ ->
+        showRadarDialog(
+            title = "You're connected!",
+            message = "You are now connected to $deviceName.",
+            positiveText = "Done",
+            cancelable = false,
+            isSuccess = true,
+            onPositive = {
 
                 val device = selectedDevice
 
@@ -1004,8 +1783,11 @@ class BluetoothRadarActivity : AppCompatActivity() {
                     finish()
                 }
             }
-            .show()
+        )
     }
+
+    // CONNECTION FAILURE
+
 
     private fun showConnectionFailure(
         error: String
@@ -1024,16 +1806,15 @@ class BluetoothRadarActivity : AppCompatActivity() {
 
         updateConnectButton()
 
-        AlertDialog.Builder(this)
-            .setTitle("Connection failed")
-            .setMessage(
-                "$error\n\n" +
-                        "Make sure LETTERature is open " +
-                        "on the recipient's device and " +
-                        "ready to receive a connection."
-            )
-            .setPositiveButton("OK", null)
-            .show()
+        showRadarDialog(
+            title = "Couldn't connect",
+            message = "$error\n\n" +
+                    "Make sure LETTERature is open " +
+                    "on the recipient's device and " +
+                    "ready to receive a connection.",
+            positiveText = "OK",
+            isError = true
+        )
     }
 
     // EMPTY STATE
@@ -1042,27 +1823,130 @@ class BluetoothRadarActivity : AppCompatActivity() {
 
         nearbyDevicesContainer.removeAllViews()
 
-        val emptyText = TextView(this).apply {
+        val emptyTitle = when {
+
+            isScanning ->
+                "Looking for someone nearby..."
+
+            deviceCountText.text.toString() ==
+                    "Bluetooth unavailable" ->
+                "Bluetooth is turned off"
+
+            deviceCountText.text.toString() ==
+                    "Permission required" ->
+                "Bluetooth access needed"
+
+            radarStatusText.text.toString() ==
+                    "Unable to start Bluetooth scan." ->
+                "Unable to scan"
+
+            else ->
+                "No devices found yet"
+        }
+
+        // EMPTY STATE CONTAINER
+
+        val emptyContainer = LinearLayout(this).apply {
+
+            orientation = LinearLayout.VERTICAL
+
+            gravity = Gravity.CENTER
+
+            layoutParams = LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                LinearLayout.LayoutParams.MATCH_PARENT
+            )
+
+            setPadding(
+                dp(16),
+                dp(12),
+                dp(16),
+                dp(12)
+            )
+        }
+
+        // BLUETOOTH ILLUSTRATION
+
+        val emptyIcon = ImageView(this).apply {
+
+            layoutParams = LinearLayout.LayoutParams(
+                dp(64),
+                dp(64)
+            )
+
+            setImageResource(
+                R.drawable.ic_bluetooth_radar
+            )
+
+            scaleType = ImageView.ScaleType.FIT_CENTER
+
+            importantForAccessibility =
+                View.IMPORTANT_FOR_ACCESSIBILITY_NO
+        }
+
+        // EMPTY STATE TITLE
+
+        val titleText = TextView(this).apply {
+
+            text = emptyTitle
+
+            textSize = 18f
+
+            gravity = Gravity.CENTER
+
+            typeface = Typeface.create(
+                "serif",
+                Typeface.BOLD
+            )
+
+            setTextColor(
+                Color.parseColor("#382B25")
+            )
+
+            layoutParams = LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT
+            ).apply {
+                topMargin = dp(10)
+            }
+        }
+
+        // HELPFUL DESCRIPTION
+
+        val descriptionText = TextView(this).apply {
 
             text = message
 
-            textSize = 14f
+            textSize = 12f
 
-            gravity = android.view.Gravity.CENTER
+            gravity = Gravity.CENTER
 
             setTextColor(
                 Color.parseColor("#795548")
             )
 
-            setPadding(
-                dp(16),
-                dp(24),
-                dp(16),
-                dp(24)
+            setLineSpacing(
+                dp(2).toFloat(),
+                1f
             )
+
+            layoutParams = LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT
+            ).apply {
+                topMargin = dp(6)
+            }
         }
 
-        nearbyDevicesContainer.addView(emptyText)
+        // ASSEMBLE EMPTY STATE
+
+        emptyContainer.addView(emptyIcon)
+
+        emptyContainer.addView(titleText)
+
+        emptyContainer.addView(descriptionText)
+
+        nearbyDevicesContainer.addView(emptyContainer)
     }
 
     // DISCOVERY FINISHED
@@ -1096,6 +1980,8 @@ class BluetoothRadarActivity : AppCompatActivity() {
 
             displayDiscoveredDevices()
         }
+
+        updateScanButtonAppearance()
     }
 
     // STOP BLUETOOTH DISCOVERY
@@ -1135,6 +2021,8 @@ class BluetoothRadarActivity : AppCompatActivity() {
 
             displayDiscoveredDevices()
         }
+
+        updateScanButtonAppearance()
     }
 
     // ACTIVITY LIFECYCLE
