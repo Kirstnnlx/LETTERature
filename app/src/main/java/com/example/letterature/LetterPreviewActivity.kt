@@ -30,6 +30,15 @@ import com.example.letterature.model.LetterMapper
 import com.example.letterature.model.LetterProtocol
 import java.util.UUID
 import com.example.letterature.bluetooth.BluetoothConnectionManager
+import android.util.TypedValue
+import com.example.letterature.data.local.UserPreferences
+import androidx.core.view.WindowInsetsControllerCompat
+import android.graphics.drawable.ColorDrawable
+import android.view.WindowManager
+import android.content.res.ColorStateList
+import android.widget.ScrollView
+import androidx.appcompat.widget.AppCompatButton
+import androidx.appcompat.widget.AppCompatEditText
 
 class LetterPreviewActivity : AppCompatActivity() {
 
@@ -59,12 +68,16 @@ class LetterPreviewActivity : AppCompatActivity() {
 
     private val espresso = Color.parseColor("#382B25")
     private val brown = Color.parseColor("#795548")
-    private val rose = Color.parseColor("#BD365E")
-    private val softPink = Color.parseColor("#EBC7CD")
-    private val taupe = Color.parseColor("#D8C8BE")
+    private val rose = Color.parseColor("#943D46")
+    private val softPink = Color.parseColor("#EBDCDD")
+    private val taupe = Color.parseColor("#DFD1C5")
+    private val sageGreen = Color.parseColor("#527048")
+    private val mutedBrown = Color.parseColor("#927B6C")
 
     private var editorState: EditorState? = null
-    private var originalCanvasSize = 0
+
+    private val referenceCanvasSize = 280
+    private val referenceTextMargin = 24
 
     private lateinit var connectionManager: BluetoothConnectionManager
 
@@ -143,32 +156,136 @@ class LetterPreviewActivity : AppCompatActivity() {
 
     // SCREEN APPEARANCE
 
+
     private fun setupAppearance() {
 
+        WindowInsetsControllerCompat(
+            window,
+            window.decorView
+        ).apply {
+            isAppearanceLightStatusBars = true
+            isAppearanceLightNavigationBars = true
+        }
+
+        // Warm ivory recipient card.
+
         recipientCard.background = GradientDrawable().apply {
-            setColor(Color.WHITE)
-            cornerRadius = dp(20).toFloat()
+
+            setColor(
+                Color.parseColor("#FFFCF7")
+            )
+
+            cornerRadius = dp(18).toFloat()
+
             setStroke(dp(1), taupe)
         }
 
-        recipientInitial.background = GradientDrawable().apply {
-            shape = GradientDrawable.OVAL
-            setColor(softPink)
-        }
+        // Vintage recipient illustration.
 
-        recipientInitial.setTextColor(rose)
+        recipientInitial.text = ""
+
+        recipientInitial.setBackgroundResource(
+            R.drawable.ic_preview_recipient
+        )
 
         recipientNameText.text = "No recipient selected"
 
-        recipientConnectionStatus.text = "Connection checked before sending"
-        recipientConnectionStatus.setTextColor(brown)
+        recipientNameText.setTextColor(espresso)
 
-        previewSubtitle.text = "This is how your note will look"
+        recipientConnectionStatus.text =
+            "Not connected"
 
-        previewTransferInfo.text = "Send your note via Bluetooth"
+        recipientConnectionStatus.setTextColor(
+            mutedBrown
+        )
+
+        // Preview introduction.
+
+        previewSubtitle.text =
+            "A little piece of you, ready to travel."
+
+        previewSubtitle.setTextColor(mutedBrown)
+
+        previewTransferInfo.text =
+            "Sent directly, no internet needed."
+
+        previewTransferInfo.setTextColor(mutedBrown)
+
+        // Bottom action buttons.
+
+        editNoteButton.backgroundTintList = null
+
+        confirmSendButton.backgroundTintList = null
+
+        setCenteredButtonIcon(
+            editNoteButton,
+            "Edit note",
+            R.drawable.ic_preview_edit
+        )
+
+        setCenteredButtonIcon(
+            confirmSendButton,
+            "Send letter",
+            R.drawable.ic_preview_send
+        )
 
         confirmSendButton.isEnabled = false
+
         confirmSendButton.alpha = 0.5f
+    }
+
+
+    private fun setCenteredButtonIcon(
+        button: Button,
+        label: String,
+        iconResId: Int
+    ) {
+
+        val icon = androidx.core.content.ContextCompat
+            .getDrawable(this, iconResId)
+            ?.mutate() ?: return
+
+        icon.setBounds(
+            0,
+            0,
+            dp(18),
+            dp(18)
+        )
+
+        val buttonText = android.text.SpannableString(
+            "\uFFFC\u00A0\u00A0$label"
+        )
+
+        buttonText.setSpan(
+            android.text.style.ImageSpan(
+                icon,
+                android.text.style.DynamicDrawableSpan.ALIGN_CENTER
+            ),
+            0,
+            1,
+            android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE
+        )
+
+        button.setCompoundDrawablesRelative(
+            null,
+            null,
+            null,
+            null
+        )
+
+        button.compoundDrawablePadding = 0
+
+        button.gravity = Gravity.CENTER
+
+        button.isAllCaps = false
+
+        button.setSingleLine(true)
+
+        button.includeFontPadding = false
+
+        button.text = buttonText
+
+        button.contentDescription = label
     }
 
     // BUTTON LISTENERS
@@ -188,6 +305,7 @@ class LetterPreviewActivity : AppCompatActivity() {
             showSendConfirmation()
         }
     }
+
 
     private fun showSendConfirmation() {
 
@@ -218,89 +336,647 @@ class LetterPreviewActivity : AppCompatActivity() {
             return
         }
 
+        // DIALOG CONTAINER
+
         val container = LinearLayout(this).apply {
 
             orientation = LinearLayout.VERTICAL
 
+            gravity = Gravity.CENTER_HORIZONTAL
+
             setPadding(
-                dp(24),
+                dp(22),
                 dp(12),
-                dp(24),
-                dp(8)
+                dp(22),
+                dp(24)
+            )
+
+            background = GradientDrawable().apply {
+
+                setColor(Color.parseColor("#FFFCF7"))
+
+                cornerRadius = dp(28).toFloat()
+
+                setStroke(
+                    dp(1),
+                    Color.parseColor("#DFD1C5")
+                )
+            }
+        }
+
+        val scrollContainer = ScrollView(this).apply {
+
+            isFillViewport = true
+
+            isVerticalScrollBarEnabled = false
+
+            overScrollMode = View.OVER_SCROLL_NEVER
+
+            addView(container)
+        }
+
+        val dialog = AlertDialog.Builder(this)
+            .setView(scrollContainer)
+            .create()
+
+        // CLOSE BUTTON
+
+        val closeRow = LinearLayout(this).apply {
+
+            orientation = LinearLayout.HORIZONTAL
+
+            gravity = Gravity.END
+
+            layoutParams = LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                dp(40)
             )
         }
 
-        val senderInput = EditText(this).apply {
+        val closeButton = AppCompatButton(this).apply {
 
-            hint = "Your name"
+            layoutParams = LinearLayout.LayoutParams(
+                dp(40),
+                dp(40)
+            )
+
+            text = "×"
+
+            textSize = 26f
+
+            setTextColor(mutedBrown)
+
+            gravity = Gravity.CENTER
+
+            minWidth = 0
+            minHeight = 0
+            minimumWidth = 0
+            minimumHeight = 0
+
+            setPadding(0, 0, 0, 0)
+
+            background = ColorDrawable(Color.TRANSPARENT)
+
+            stateListAnimator = null
+
+            contentDescription = "Close confirmation"
+
+            setOnClickListener {
+                dialog.dismiss()
+            }
+        }
+
+        closeRow.addView(closeButton)
+
+        container.addView(closeRow)
+
+        // VINTAGE ENVELOPE ILLUSTRATION
+
+        val envelopeImage = ImageView(this).apply {
+
+            layoutParams = LinearLayout.LayoutParams(
+                dp(190),
+                dp(112)
+            )
+
+            setImageResource(
+                R.drawable.ic_send_confirmation
+            )
+
+            scaleType = ImageView.ScaleType.FIT_CENTER
+
+            importantForAccessibility =
+                View.IMPORTANT_FOR_ACCESSIBILITY_NO
+        }
+
+        container.addView(envelopeImage)
+
+        // DIALOG TITLE
+
+        val titleText = TextView(this).apply {
+
+            layoutParams = LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT
+            ).apply {
+
+                topMargin = dp(12)
+            }
+
+            text = "Ready to send?"
+
+            textSize = 27f
+
+            typeface = Typeface.create(
+                "serif",
+                Typeface.BOLD
+            )
+
+            setTextColor(espresso)
+
+            gravity = Gravity.CENTER
+        }
+
+        container.addView(titleText)
+
+        // COMBINED TO AND FROM CARD
+
+        val mailingCard = LinearLayout(this).apply {
+
+            orientation = LinearLayout.VERTICAL
+
+            layoutParams = LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT
+            ).apply {
+
+                topMargin = dp(22)
+            }
+
+            setPadding(
+                dp(14),
+                dp(14),
+                dp(14),
+                dp(16)
+            )
+
+            background = GradientDrawable().apply {
+
+                setColor(
+                    Color.parseColor("#F5EEE4")
+                )
+
+                cornerRadius = dp(18).toFloat()
+
+                setStroke(
+                    dp(1),
+                    Color.parseColor("#DFD1C5")
+                )
+            }
+        }
+
+        val recipientRow = LinearLayout(this).apply {
+
+            orientation = LinearLayout.HORIZONTAL
+
+            gravity = Gravity.CENTER_VERTICAL
+
+            isBaselineAligned = false
+
+            layoutParams = LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT
+            )
+        }
+        // RECIPIENT ILLUSTRATION
+
+        val recipientIcon = ImageView(this).apply {
+
+            layoutParams = LinearLayout.LayoutParams(
+                dp(48),
+                dp(48)
+            )
+
+            setImageResource(
+                R.drawable.ic_preview_recipient
+            )
+
+            scaleType = ImageView.ScaleType.FIT_CENTER
+
+            importantForAccessibility =
+                View.IMPORTANT_FOR_ACCESSIBILITY_NO
+        }
+
+        recipientRow.addView(recipientIcon)
+
+        // RECIPIENT DETAILS
+
+        val recipientDetails = LinearLayout(this).apply {
+
+            orientation = LinearLayout.VERTICAL
+
+            layoutParams = LinearLayout.LayoutParams(
+                0,
+                LinearLayout.LayoutParams.WRAP_CONTENT,
+                1f
+            ).apply {
+
+                marginStart = dp(10)
+                marginEnd = dp(6)
+            }
+        }
+
+        val toLabel = TextView(this).apply {
+
+            text = "TO"
+
+            textSize = 10f
+
+            letterSpacing = 0.12f
+
+            setTextColor(mutedBrown)
+        }
+
+        recipientDetails.addView(toLabel)
+
+        val recipientValue = TextView(this).apply {
+
+            text = selectedRecipient
+
+            textSize = 19f
+
+            typeface = Typeface.create(
+                "serif",
+                Typeface.BOLD
+            )
+
+            setTextColor(espresso)
+
+            maxLines = 2
+
+            ellipsize = android.text.TextUtils.TruncateAt.END
+        }
+
+        recipientDetails.addView(recipientValue)
+
+        val connectionLabel = TextView(this).apply {
+
+            layoutParams = LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT
+            )
+
+            text = "●  Connected"
+
+            textSize = 11f
+
+            setTextColor(sageGreen)
+
+            setPadding(0, dp(4), 0, 0)
+        }
+
+        recipientDetails.addView(connectionLabel)
+
+        recipientRow.addView(recipientDetails)
+
+        val bluetoothIcon = ImageView(this).apply {
+
+            layoutParams = LinearLayout.LayoutParams(
+                dp(26),
+                dp(26)
+            )
+
+            setImageResource(R.drawable.ic_bluetooth_radar)
+
+            scaleType = ImageView.ScaleType.FIT_CENTER
+
+            importantForAccessibility =
+                View.IMPORTANT_FOR_ACCESSIBILITY_NO
+        }
+
+        recipientRow.addView(bluetoothIcon)
+
+        mailingCard.addView(recipientRow)
+
+        // DIVIDER
+
+        val divider = View(this).apply {
+
+            layoutParams = LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                dp(1)
+            ).apply {
+
+                topMargin = dp(14)
+
+                bottomMargin = dp(14)
+            }
+
+            setBackgroundColor(
+                Color.parseColor("#DFD1C5")
+            )
+        }
+
+        mailingCard.addView(divider)
+
+        // FROM LABEL
+
+        val fromLabel = TextView(this).apply {
+
+            text = "FROM"
+
+            textSize = 10f
+
+            letterSpacing = 0.12f
+
+            setTextColor(mutedBrown)
+        }
+
+        mailingCard.addView(fromLabel)
+
+        // EDITABLE PEN NAME FIELD
+
+        val senderInput = AppCompatEditText(this).apply {
+
+            layoutParams = LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                dp(52)
+            ).apply {
+
+                topMargin = dp(8)
+            }
+
+            hint = "Enter your pen name"
+
+            setHintTextColor(mutedBrown)
+
+            setTextColor(espresso)
+
+            textSize = 15f
 
             inputType =
                 InputType.TYPE_CLASS_TEXT or
                         InputType.TYPE_TEXT_FLAG_CAP_WORDS
 
             setSingleLine(true)
-        }
 
-        container.addView(senderInput)
+            gravity = Gravity.CENTER_VERTICAL
 
-        val dialog = AlertDialog.Builder(this)
+            background = GradientDrawable().apply {
 
-            .setTitle("Send your note")
+                setColor(
+                    Color.parseColor("#FFFCF7")
+                )
 
-            .setMessage(
-                "Send your note to $selectedRecipient?"
+                cornerRadius = dp(12).toFloat()
+
+                setStroke(
+                    dp(1),
+                    Color.parseColor("#CEBCAE")
+                )
+            }
+
+            backgroundTintList = null
+
+            setPadding(
+                dp(12),
+                dp(8),
+                dp(12),
+                dp(8)
             )
 
-            .setView(container)
+            setCompoundDrawablesRelativeWithIntrinsicBounds(
+                0,
+                0,
+                R.drawable.ic_preview_edit,
+                0
+            )
 
-            .setNegativeButton("Cancel", null)
+            compoundDrawablePadding = dp(10)
 
-            .setPositiveButton("Send", null)
+            // Prefill the saved pen name.
 
-            .create()
+            val savedPenName =
+                UserPreferences(
+                    this@LetterPreviewActivity
+                ).getPenName()
 
-        dialog.show()
+            setText(savedPenName)
 
-        dialog.getButton(
-            AlertDialog.BUTTON_POSITIVE
-        ).apply {
+            setSelection(text?.length ?: 0)
+        }
+
+        fromLabel.labelFor = View.generateViewId()
+        senderInput.id = fromLabel.labelFor
+
+        mailingCard.addView(senderInput)
+
+        // PEN NAME HELPER TEXT
+
+        val nameHelper = TextView(this).apply {
+
+            layoutParams = LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT
+            ).apply {
+
+                topMargin = dp(8)
+            }
+
+            text = "Your pen name, as seen by the recipient."
+
+            textSize = 11f
+
+            setTextColor(mutedBrown)
+        }
+
+        mailingCard.addView(nameHelper)
+
+        container.addView(mailingCard)
+
+        // ACTION BUTTONS
+
+        val actionRow = LinearLayout(this).apply {
+
+            orientation = LinearLayout.HORIZONTAL
+
+            gravity = Gravity.CENTER_VERTICAL
+
+            isBaselineAligned = false
+
+            layoutParams = LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT
+            ).apply {
+
+                topMargin = dp(22)
+            }
+        }
+
+        // CANCEL BUTTON
+
+        val cancelButton = AppCompatButton(this).apply {
+
+            layoutParams = LinearLayout.LayoutParams(
+                0,
+                dp(48),
+                1f
+            ).apply {
+
+                marginEnd = dp(5)
+            }
+
+            text = "Cancel"
+
+            textSize = 14f
+
+            isAllCaps = false
+
+            setTypeface(null, Typeface.BOLD)
 
             setTextColor(rose)
 
+            gravity = Gravity.CENTER
+
+            setBackgroundResource(
+                R.drawable.bg_incoming_decline
+            )
+
+            backgroundTintList = null
+
+            stateListAnimator = null
+
+            minWidth = 0
+
+            minHeight = 0
+
+            setPadding(
+                dp(4),
+                0,
+                dp(4),
+                0
+            )
+
             setOnClickListener {
 
-                val senderName =
-                    senderInput.text.toString().trim()
+                dialog.dismiss()
+            }
+        }
 
-                if (senderName.isBlank()) {
+        // SEND LETTER BUTTON
 
-                    senderInput.error = "Enter your name"
+        val sendButton = AppCompatButton(this).apply {
 
-                    return@setOnClickListener
-                }
+            layoutParams = LinearLayout.LayoutParams(
+                0,
+                dp(48),
+                1.5f
+            ).apply {
 
-                if (!isRecipientConnected()) {
+                marginStart = dp(5)
+            }
 
-                    dialog.dismiss()
+            textSize = 14f
 
-                    updateRecipientCard()
+            isAllCaps = false
 
-                    Toast.makeText(
-                        this@LetterPreviewActivity,
-                        "Recipient disconnected. Please reconnect.",
-                        Toast.LENGTH_LONG
-                    ).show()
+            setTypeface(null, Typeface.BOLD)
 
-                    return@setOnClickListener
-                }
+            setTextColor(
+                Color.parseColor("#FFF7EF")
+            )
+
+            setBackgroundResource(
+                R.drawable.bg_incoming_accept
+            )
+
+            backgroundTintList = null
+
+            stateListAnimator = null
+
+            minWidth = 0
+
+            minHeight = 0
+
+            setPadding(
+                dp(6),
+                0,
+                dp(6),
+                0
+            )
+        }
+
+        setCenteredButtonIcon(
+            sendButton,
+            "Send letter",
+            R.drawable.ic_preview_send
+        )
+
+        actionRow.addView(cancelButton)
+
+        actionRow.addView(sendButton)
+
+        container.addView(actionRow)
+
+        // VALIDATE AND CONFIRM THE LETTER
+
+        sendButton.setOnClickListener {
+
+            val senderName =
+                senderInput.text.toString().trim()
+
+            if (senderName.isBlank()) {
+
+                senderInput.error = "Enter your name"
+
+                senderInput.requestFocus()
+
+                return@setOnClickListener
+            }
+
+            if (!isRecipientConnected()) {
 
                 dialog.dismiss()
 
-                returnConfirmedLetter(
-                    senderName,
-                    selectedRecipient
-                )
+                updateRecipientCard()
+
+                Toast.makeText(
+                    this@LetterPreviewActivity,
+                    "Recipient disconnected. Please reconnect.",
+                    Toast.LENGTH_LONG
+                ).show()
+
+                return@setOnClickListener
             }
+
+            sendButton.isEnabled = false
+
+            dialog.dismiss()
+
+            returnConfirmedLetter(
+                senderName,
+                selectedRecipient
+            )
+        }
+
+        // Prevent automatic keyboard opening.
+
+        container.isFocusableInTouchMode = true
+
+        container.requestFocus()
+
+        // SHOW THE CUSTOM DIALOG
+
+        dialog.show()
+
+        dialog.window?.apply {
+
+            setBackgroundDrawable(
+                ColorDrawable(Color.TRANSPARENT)
+            )
+
+            val dialogWidth = minOf(
+                resources.displayMetrics.widthPixels - dp(32),
+                dp(380)
+            )
+
+            setLayout(
+                dialogWidth,
+                WindowManager.LayoutParams.WRAP_CONTENT
+            )
+
+            setGravity(Gravity.CENTER)
+
+            addFlags(
+                WindowManager.LayoutParams.FLAG_DIM_BEHIND
+            )
+
+            setDimAmount(0.45f)
+
+            setSoftInputMode(
+                WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE or
+                        WindowManager.LayoutParams.SOFT_INPUT_STATE_ALWAYS_HIDDEN
+            )
         }
     }
 
@@ -398,10 +1074,6 @@ class LetterPreviewActivity : AppCompatActivity() {
             ) as? EditorState
         }
 
-        originalCanvasSize = intent.getIntExtra(
-            EXTRA_CANVAS_SIZE,
-            0
-        )
 
         val state = editorState
 
@@ -441,16 +1113,19 @@ class LetterPreviewActivity : AppCompatActivity() {
                 address
     }
 
+
     private fun updateRecipientCard() {
 
         val name = recipientName
+
+        // Keep the illustration instead of showing an initial.
+
+        recipientInitial.text = ""
 
         if (
             name.isNullOrBlank() ||
             recipientAddress.isNullOrBlank()
         ) {
-
-            recipientInitial.text = "?"
 
             recipientNameText.text =
                 "No recipient selected"
@@ -458,16 +1133,19 @@ class LetterPreviewActivity : AppCompatActivity() {
             recipientConnectionStatus.text =
                 "Select a recipient first"
 
-            recipientConnectionStatus.setTextColor(brown)
+            recipientConnectionStatus.setTextColor(
+                mutedBrown
+            )
+
+            previewTransferInfo.text =
+                "Return to the editor to select a recipient."
 
             confirmSendButton.isEnabled = false
+
             confirmSendButton.alpha = 0.5f
 
             return
         }
-
-        recipientInitial.text =
-            name.take(1).uppercase()
 
         recipientNameText.text = name
 
@@ -476,26 +1154,26 @@ class LetterPreviewActivity : AppCompatActivity() {
         if (connected) {
 
             recipientConnectionStatus.text =
-                "Connected via Bluetooth"
+                "●  Connected via Bluetooth"
 
             recipientConnectionStatus.setTextColor(
-                Color.parseColor("#388E3C")
+                sageGreen
             )
 
             previewTransferInfo.text =
-                "Ready to send your note via Bluetooth"
+                "Sent directly, no internet needed."
 
         } else {
 
             recipientConnectionStatus.text =
-                "Recipient disconnected"
+                "●  Recipient disconnected"
 
             recipientConnectionStatus.setTextColor(
-                Color.parseColor("#B84545")
+                rose
             )
 
             previewTransferInfo.text =
-                "Return to the editor to reconnect"
+                "Return to the editor to reconnect."
         }
 
         confirmSendButton.isEnabled = connected
@@ -504,13 +1182,8 @@ class LetterPreviewActivity : AppCompatActivity() {
             if (connected) 1f else 0.5f
     }
 
-    override fun onResume() {
-        super.onResume()
-
-        updateRecipientCard()
-    }
-
     // RESPONSIVE SQUARE CANVAS
+
 
     private fun setupCanvas() {
 
@@ -532,27 +1205,43 @@ class LetterPreviewActivity : AppCompatActivity() {
 
             previewCanvas.layoutParams =
                 previewCanvas.layoutParams.apply {
+
                     width = canvasSize
                     height = canvasSize
                 }
 
             editorState?.let { state ->
 
-                val scale = if (originalCanvasSize > 0) {
-                    canvasSize.toFloat() /
-                            originalCanvasSize.toFloat()
-                } else {
-                    1f
-                }
+                val referenceSize =
+                    dp(referenceCanvasSize)
 
-                messageText.textSize =
-                    state.fontSize * scale
+                val scale =
+                    canvasSize.toFloat() /
+                            referenceSize.toFloat()
+
+                // Match the editor's proportional text size.
+
+                val baseTextSize =
+                    TypedValue.applyDimension(
+                        TypedValue.COMPLEX_UNIT_SP,
+                        state.fontSize.toFloat(),
+                        resources.displayMetrics
+                    )
+
+                messageText.setTextSize(
+                    TypedValue.COMPLEX_UNIT_PX,
+                    baseTextSize * scale
+                )
+
+                // Match the editor's proportional margins.
 
                 val margin =
-                    (dp(24) * scale).roundToInt()
+                    (dp(referenceTextMargin) * scale)
+                        .roundToInt()
 
                 val params =
-                    messageText.layoutParams as FrameLayout.LayoutParams
+                    messageText.layoutParams
+                            as FrameLayout.LayoutParams
 
                 params.setMargins(
                     margin,
@@ -562,9 +1251,11 @@ class LetterPreviewActivity : AppCompatActivity() {
                 )
 
                 messageText.layoutParams = params
+                renderStickers(state, canvasSize)
             }
         }
     }
+
 
     // RENDER CUSTOMIZED LETTER
 
@@ -573,6 +1264,90 @@ class LetterPreviewActivity : AppCompatActivity() {
         renderTemplate(state)
         renderPaperColor(state)
         renderText(state)
+    }
+
+    private fun renderStickers(
+        state: EditorState,
+        canvasSize: Int
+    ) {
+
+        // Remove previously rendered stickers.
+        val existingStickers = previewCanvas.findViewWithTag<FrameLayout>(
+            "preview_sticker_layer"
+        )
+
+        if (existingStickers != null) {
+            previewCanvas.removeView(existingStickers)
+        }
+
+        val stickerLayer = FrameLayout(this).apply {
+
+            tag = "preview_sticker_layer"
+
+            layoutParams = FrameLayout.LayoutParams(
+                FrameLayout.LayoutParams.MATCH_PARENT,
+                FrameLayout.LayoutParams.MATCH_PARENT
+            )
+
+            clipChildren = true
+            clipToPadding = true
+
+            isClickable = false
+            isFocusable = false
+        }
+
+        previewCanvas.addView(stickerLayer)
+
+        state.stickers.forEach { sticker ->
+
+            val bitmap = try {
+
+                assets.open(
+                    "stickers/${sticker.filename}"
+                ).use { stream ->
+                    BitmapFactory.decodeStream(stream)
+                }
+
+            } catch (exception: Exception) {
+                null
+            } ?: return@forEach
+
+            val baseSize = (canvasSize * 0.25f)
+                .roundToInt()
+                .coerceAtLeast(1)
+
+            val stickerView = ImageView(this).apply {
+
+                setImageBitmap(bitmap)
+
+                scaleType = ImageView.ScaleType.FIT_CENTER
+
+                layoutParams = FrameLayout.LayoutParams(
+                    baseSize,
+                    baseSize,
+                    Gravity.TOP or Gravity.LEFT
+                )
+
+                pivotX = baseSize / 2f
+                pivotY = baseSize / 2f
+
+                scaleX = sticker.size * canvasSize / baseSize
+                scaleY = scaleX
+
+                rotation = sticker.rotation
+
+                translationX =
+                    sticker.centerX * canvasSize - baseSize / 2f
+
+                translationY =
+                    sticker.centerY * canvasSize - baseSize / 2f
+
+                isClickable = false
+                isFocusable = false
+            }
+
+            stickerLayer.addView(stickerView)
+        }
     }
 
     // STATIONERY TEMPLATE
