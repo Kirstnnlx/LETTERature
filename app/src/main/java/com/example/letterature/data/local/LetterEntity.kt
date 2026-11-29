@@ -60,5 +60,9 @@ data class LetterEntity(
     val isDraft: Boolean = false,
 
     @ColumnInfo(defaultValue = "0")
-    val isFavorite: Boolean = false
+    val isFavorite: Boolean = false,
+
+    // Sticker customization
+    @ColumnInfo(defaultValue = "'[]'")
+    val stickersJson: String = "[]"
 )
