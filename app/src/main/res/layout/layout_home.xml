@@ -1,0 +1,363 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools"
+    android:id="@+id/homeScreen"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="#F7F2EB"
+    android:orientation="vertical"
+    android:paddingStart="20dp"
+    android:paddingEnd="20dp"
+    android:paddingTop="16dp"
+    android:paddingBottom="12dp">
+
+    <!-- LETTERATURE HEADER -->
+
+    <LinearLayout
+        android:id="@+id/homeHeader"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:gravity="center_vertical"
+        android:orientation="horizontal">
+
+        <LinearLayout
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:orientation="vertical">
+
+            <TextView
+                android:id="@+id/homeAppTitle"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:fontFamily="serif"
+                android:includeFontPadding="false"
+                android:text="LETTERature"
+                android:textColor="#382B25"
+                android:textSize="30sp"
+                android:textStyle="bold" />
+
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="5dp"
+                android:text="Little letters, lasting memories."
+                android:textColor="#927B6C"
+                android:textSize="12sp" />
+
+        </LinearLayout>
+
+        <!-- Bluetooth status -->
+
+        <com.example.letterature.ui.BluetoothStatusView
+            android:id="@+id/homeBluetoothStatus"
+            android:layout_width="44dp"
+            android:layout_height="44dp"
+            android:clickable="true"
+            android:focusable="true" />
+
+    </LinearLayout>
+
+    <!-- VINTAGE WRITING DESK HERO -->
+
+    <FrameLayout
+        android:id="@+id/homeHeroCard"
+        android:layout_width="match_parent"
+        android:layout_height="0dp"
+        android:layout_weight="1"
+        android:layout_marginTop="20dp"
+        android:background="@drawable/bg_home_hero">
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:orientation="horizontal"
+            android:gravity="center_vertical"
+            android:padding="16dp">
+
+            <!-- Hero quote -->
+
+            <LinearLayout
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1.1"
+                android:orientation="vertical">
+
+                <TextView
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:letterSpacing="0.12"
+                    android:text="WORDS WORTH KEEPING"
+                    android:textColor="#D8BE91"
+                    android:textSize="9sp" />
+
+                <TextView
+                    android:id="@+id/homeHeroTitle"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="12dp"
+                    android:fontFamily="serif"
+                    android:includeFontPadding="false"
+                    android:text="Send a little"
+                    android:textColor="#FFF7EF"
+                    android:textSize="25sp" />
+
+                <TextView
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:fontFamily="serif"
+                    android:includeFontPadding="false"
+                    android:text="piece of your day."
+                    android:textColor="#FFF7EF"
+                    android:textSize="25sp"
+                    android:textStyle="italic" />
+
+            </LinearLayout>
+
+            <!-- Decorative writing desk illustration -->
+
+            <com.example.letterature.ui.WritingDeskView
+                android:id="@+id/homeWritingDeskContainer"
+                android:layout_width="0dp"
+                android:layout_height="match_parent"
+                android:layout_weight="1"
+                android:importantForAccessibility="no" />
+
+
+        </LinearLayout>
+
+    </FrameLayout>
+
+    <!-- LITTLE ARCHIVE HEADING -->
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="20dp"
+        android:orientation="horizontal"
+        android:gravity="center_vertical">
+
+        <TextView
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:fontFamily="serif"
+            android:text="Your little archive"
+            android:textColor="#382B25"
+            android:textSize="22sp" />
+
+        <TextView
+            android:id="@+id/homeViewAllLetters"
+            android:layout_width="wrap_content"
+            android:layout_height="48dp"
+            android:gravity="center"
+            android:paddingStart="8dp"
+            android:paddingEnd="4dp"
+            android:clickable="true"
+            android:focusable="true"
+            android:text="View all"
+            android:textColor="#943D46"
+            android:textSize="12sp"
+            android:drawableEnd="@drawable/ic_arrow_right"
+            android:drawablePadding="4dp" />
+
+    </LinearLayout>
+
+    <!-- FOUR ARCHIVE CARDS -->
+
+
+    <LinearLayout
+        android:id="@+id/homeCollectionCards"
+        android:layout_width="match_parent"
+        android:layout_height="98dp"
+        android:layout_marginTop="8dp"
+        android:orientation="horizontal">
+
+        <!-- RECEIVED LETTERS -->
+
+        <com.example.letterature.ui.ArchiveCardView
+            android:id="@+id/homeReceivedCard"
+            android:layout_width="0dp"
+            android:layout_height="match_parent"
+            android:layout_weight="1"
+            android:layout_marginEnd="4dp" />
+
+        <!-- SENT LETTERS -->
+
+        <com.example.letterature.ui.ArchiveCardView
+            android:id="@+id/homeSentCard"
+            android:layout_width="0dp"
+            android:layout_height="match_parent"
+            android:layout_weight="1"
+            android:layout_marginStart="4dp"
+            android:layout_marginEnd="4dp" />
+
+        <!-- SAVED DRAFTS -->
+
+        <com.example.letterature.ui.ArchiveCardView
+            android:id="@+id/homeDraftsCard"
+            android:layout_width="0dp"
+            android:layout_height="match_parent"
+            android:layout_weight="1"
+            android:layout_marginStart="4dp"
+            android:layout_marginEnd="4dp" />
+
+        <!-- FAVORITE LETTERS -->
+
+        <com.example.letterature.ui.ArchiveCardView
+            android:id="@+id/homeFavoritesCard"
+            android:layout_width="0dp"
+            android:layout_height="match_parent"
+            android:layout_weight="1"
+            android:layout_marginStart="4dp" />
+
+    </LinearLayout>
+
+    <!-- MEMORY JAR HEADING -->
+
+    <TextView
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="22dp"
+        android:fontFamily="serif"
+        android:text="The Memory Jar"
+        android:textColor="#382B25"
+        android:textSize="23sp" />
+
+    <TextView
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="4dp"
+        android:text="Little words worth rediscovering."
+        android:textColor="#927B6C"
+        android:textSize="12sp" />
+
+    <!-- MEMORY JAR INTERACTIVE SECTION -->
+
+    <LinearLayout
+        android:id="@+id/homeMemorySection"
+        android:layout_width="match_parent"
+        android:layout_height="0dp"
+        android:layout_weight="1.25"
+        android:layout_marginTop="12dp"
+        android:orientation="horizontal"
+        android:gravity="center_vertical">
+
+        <!-- LEFT SIDE: MEMORY JAR -->
+
+        <LinearLayout
+            android:layout_width="0dp"
+            android:layout_height="match_parent"
+            android:layout_weight="0.9"
+            android:gravity="center"
+            android:orientation="vertical">
+
+            <com.example.letterature.ui.MemoryJarView
+                android:id="@+id/homeMemoryJarContainer"
+                android:layout_width="match_parent"
+                android:layout_height="0dp"
+                android:layout_weight="1"
+                android:clickable="true"
+                android:focusable="true"
+                android:contentDescription="Pick a memory from the jar" />
+
+            <androidx.appcompat.widget.AppCompatButton
+                android:id="@+id/homePickMemoryButton"
+                android:layout_width="match_parent"
+                android:layout_height="44dp"
+                android:layout_marginTop="6dp"
+                android:background="@drawable/bg_incoming_accept"
+                android:backgroundTint="@null"
+                android:stateListAnimator="@null"
+                android:minWidth="0dp"
+                android:minHeight="0dp"
+                android:padding="4dp"
+                android:text="Pick a memory ✦"
+                android:textAllCaps="false"
+                android:textColor="#FFF7EF"
+                android:textSize="12sp"
+                android:textStyle="bold" />
+
+        </LinearLayout>
+
+        <!-- RIGHT SIDE: SELECTED MEMORY -->
+
+        <LinearLayout
+            android:id="@+id/homeMemoryPreview"
+            android:layout_width="0dp"
+            android:layout_height="match_parent"
+            android:layout_weight="1.1"
+            android:layout_marginStart="14dp"
+            android:gravity="center"
+            android:orientation="vertical"
+            android:padding="12dp"
+            android:background="@drawable/bg_memory_preview">
+
+            <TextView
+                android:id="@+id/homeMemoryQuoteMark"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:fontFamily="serif"
+                android:includeFontPadding="false"
+                android:text="“"
+                android:textColor="#B79B79"
+                android:textSize="32sp" />
+
+            <TextView
+                android:id="@+id/homeMemoryMessage"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:gravity="center"
+                android:fontFamily="serif"
+                android:ellipsize="end"
+                android:maxLines="4"
+                android:text="A little memory is waiting to be rediscovered."
+                android:textColor="#795548"
+                android:textSize="15sp"
+                android:textStyle="italic" />
+
+            <TextView
+                android:id="@+id/homeMemorySender"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="10dp"
+                android:gravity="center"
+                android:textColor="#943D46"
+                android:textSize="12sp"
+                android:visibility="gone"
+                tools:text="From Jade"
+                tools:visibility="visible" />
+
+            <TextView
+                android:id="@+id/homeMemoryDate"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="4dp"
+                android:gravity="center"
+                android:textColor="#927B6C"
+                android:textSize="10sp"
+                android:visibility="gone"
+                tools:text="November 24"
+                tools:visibility="visible" />
+
+            <TextView
+                android:id="@+id/homeViewMemoryLetter"
+                android:layout_width="wrap_content"
+                android:layout_height="48dp"
+                android:gravity="center"
+                android:clickable="true"
+                android:focusable="true"
+                android:text="View full letter"
+                android:textColor="#943D46"
+                android:textSize="11sp"
+                android:textStyle="bold"
+                android:drawableEnd="@drawable/ic_arrow_right"
+                android:drawablePadding="4dp"
+                android:visibility="gone"
+                tools:visibility="visible" />
+
+        </LinearLayout>
+
+    </LinearLayout>
+
+</LinearLayout>
