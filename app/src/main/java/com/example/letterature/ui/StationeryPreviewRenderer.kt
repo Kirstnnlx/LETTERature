@@ -13,11 +13,19 @@ import android.widget.ImageView
 import android.widget.TextView
 import com.example.letterature.data.local.LetterEntity
 import kotlin.math.roundToInt
+import android.graphics.Bitmap
+import android.graphics.Canvas
+import android.view.View
+import com.example.letterature.model.LetterSerializer
+import org.json.JSONArray
 
 object StationeryPreviewRenderer {
 
     private val defaultTextColor =
         Color.parseColor("#382B25")
+
+    private const val REFERENCE_CANVAS_SIZE = 280
+    private const val REFERENCE_TEXT_MARGIN = 24
 
     // CREATE STATIONERY PREVIEW
 
@@ -48,7 +56,7 @@ object StationeryPreviewRenderer {
                 FrameLayout.LayoutParams.MATCH_PARENT
             )
 
-            scaleType = ImageView.ScaleType.FIT_XY
+            scaleType = ImageView.ScaleType.FIT_CENTER
         }
 
         canvas.addView(templateBackground)
@@ -72,8 +80,11 @@ object StationeryPreviewRenderer {
 
         val messageText = TextView(context).apply {
 
-            val margin = (previewSize * 0.085f)
-                .roundToInt()
+            val margin = (
+                    previewSize *
+                            (REFERENCE_TEXT_MARGIN.toFloat() /
+                                    REFERENCE_CANVAS_SIZE.toFloat())
+                    ).roundToInt()
 
             layoutParams = FrameLayout.LayoutParams(
                 FrameLayout.LayoutParams.MATCH_PARENT,
@@ -102,9 +113,9 @@ object StationeryPreviewRenderer {
 
             val referenceCanvasSize = TypedValue.applyDimension(
                 TypedValue.COMPLEX_UNIT_DIP,
-                280f,
+                REFERENCE_CANVAS_SIZE.toFloat(),
                 context.resources.displayMetrics
-            )
+            ).roundToInt().toFloat()
 
             val originalTextSize = TypedValue.applyDimension(
                 TypedValue.COMPLEX_UNIT_SP,
@@ -142,7 +153,150 @@ object StationeryPreviewRenderer {
 
         canvas.addView(messageText)
 
+// Render saved stickers above the message.
+        renderStickers(
+            context,
+            canvas,
+            letter,
+            previewSize
+        )
+
         return canvas
+    }
+
+
+// RENDER PERSONALIZED STATIONERY AS BITMAP
+
+    fun createBitmap(
+        context: Context,
+        letter: LetterEntity,
+        previewSize: Int
+    ): Bitmap {
+
+        val size = previewSize.coerceAtLeast(1)
+
+        val stationeryView = createPreview(
+            context,
+            letter,
+            size
+        )
+
+        val measureSpec = View.MeasureSpec.makeMeasureSpec(
+            size,
+            View.MeasureSpec.EXACTLY
+        )
+
+        stationeryView.measure(
+            measureSpec,
+            measureSpec
+        )
+
+        stationeryView.layout(
+            0,
+            0,
+            size,
+            size
+        )
+
+        val bitmap = Bitmap.createBitmap(
+            size,
+            size,
+            Bitmap.Config.ARGB_8888
+        )
+
+        val bitmapCanvas = Canvas(bitmap)
+
+        stationeryView.draw(bitmapCanvas)
+
+        return bitmap
+    }
+
+    private fun renderStickers(
+        context: Context,
+        canvas: FrameLayout,
+        letter: LetterEntity,
+        previewSize: Int
+    ) {
+
+        val stickers = try {
+
+            LetterSerializer.stickersFromJson(
+                JSONArray(letter.stickersJson)
+            )
+
+        } catch (e: Exception) {
+            return
+        }
+
+        if (stickers.isEmpty()) return
+
+        val stickerLayer = FrameLayout(context).apply {
+
+            layoutParams = FrameLayout.LayoutParams(
+                FrameLayout.LayoutParams.MATCH_PARENT,
+                FrameLayout.LayoutParams.MATCH_PARENT
+            )
+
+            clipChildren = true
+            clipToPadding = true
+
+            isClickable = false
+            isFocusable = false
+        }
+
+        canvas.addView(stickerLayer)
+
+        stickers.forEach { sticker ->
+
+            val bitmap = try {
+
+                context.assets.open(
+                    "stickers/${sticker.filename}"
+                ).use { stream ->
+
+                    BitmapFactory.decodeStream(stream)
+                }
+
+            } catch (e: Exception) {
+                null
+            } ?: return@forEach
+
+            val baseSize = (previewSize * 0.25f)
+                .roundToInt()
+                .coerceAtLeast(1)
+
+            val stickerView = ImageView(context).apply {
+
+                setImageBitmap(bitmap)
+
+                scaleType = ImageView.ScaleType.FIT_CENTER
+
+                layoutParams = FrameLayout.LayoutParams(
+                    baseSize,
+                    baseSize,
+                    Gravity.TOP or Gravity.LEFT
+                )
+
+                pivotX = baseSize / 2f
+                pivotY = baseSize / 2f
+
+                scaleX = sticker.size * previewSize / baseSize
+                scaleY = scaleX
+
+                rotation = sticker.rotation
+
+                translationX =
+                    sticker.centerX * previewSize - baseSize / 2f
+
+                translationY =
+                    sticker.centerY * previewSize - baseSize / 2f
+
+                isClickable = false
+                isFocusable = false
+            }
+
+            stickerLayer.addView(stickerView)
+        }
     }
 
     // LOAD TEMPLATE IMAGE
@@ -277,7 +431,7 @@ object StationeryPreviewRenderer {
                 Typeface.NORMAL
         }
 
-        textView.typeface = Typeface.create(
+        textView.setTypeface(
             baseTypeface,
             style
         )
