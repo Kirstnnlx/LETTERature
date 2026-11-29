@@ -40,6 +40,22 @@ import com.example.letterature.model.LetterAcknowledgment
 import com.example.letterature.model.TransferStatus
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
+import com.example.letterature.model.IncomingLetter
+import com.example.letterature.model.IncomingLetterManager
+import androidx.lifecycle.Lifecycle
+import android.view.View
+import android.view.ViewGroup
+import android.widget.FrameLayout
+import com.example.letterature.ui.ArchiveCardView
+import com.example.letterature.ui.BottomNavigationView
+import com.example.letterature.ui.HomeScreenController
+import com.example.letterature.ui.BluetoothStatusView
+import com.example.letterature.ui.SavedLetterViewer
+import com.example.letterature.ui.InboxScreenController
+import com.example.letterature.ui.SettingsScreenController
+import androidx.lifecycle.repeatOnLifecycle
+import com.example.letterature.ui.SavedScreenController
+import com.example.letterature.model.LetterSerializer
 
 class MainActivity : AppCompatActivity() {
 
@@ -66,7 +82,44 @@ class MainActivity : AppCompatActivity() {
     private var pendingLetter: Letter? = null
     private var pendingRecipientAddress: String? = null
 
-    // Retains support for the original letter composer.
+    private lateinit var mainScreenContainer: FrameLayout
+
+    private lateinit var mainHomeScreen: View
+
+    private lateinit var mainBottomNavigation: BottomNavigationView
+
+    private lateinit var bluetoothTestingScreen: ScrollView
+
+    private lateinit var mainSettingsScreen: View
+    private lateinit var mainSavedScreen: View
+
+    private var settingsScreenController:
+            SettingsScreenController? = null
+
+    private var savedScreenController: SavedScreenController? = null
+
+    private var homeScreenController: HomeScreenController? = null
+
+    private lateinit var mainInboxScreen: View
+
+    private var inboxScreenController:
+            InboxScreenController? = null
+
+    // Incoming letter management
+
+    private var isIncomingScreenOpen = false
+    private val pendingIncomingPopupIds =
+        linkedSetOf<String>()
+
+    private val shownIncomingLetterIds =
+        mutableSetOf<String>()
+
+    private val processingIncomingLetterIds =
+        mutableSetOf<String>()
+
+
+// NORMAL LETTER COMPOSER
+
     private val letterComposerLauncher =
         registerForActivityResult(
             ActivityResultContracts.StartActivityForResult()
@@ -74,49 +127,76 @@ class MainActivity : AppCompatActivity() {
 
             if (result.resultCode == RESULT_OK) {
 
-                val encodedLetter = result.data?.getStringExtra(
-                    LetterComposerActivity.EXTRA_LETTER
-                )
-
-                val recipientAddress = result.data?.getStringExtra(
-                    BluetoothRadarActivity.EXTRA_RECIPIENT_ADDRESS
-                )
-
-                val letter = encodedLetter?.let {
-                    LetterProtocol.decode(it)
-                }
-
-                if (
-                    letter != null &&
-                    !recipientAddress.isNullOrBlank()
-                ) {
-
-                    if (isSendingLetter) {
-
-                        Toast.makeText(
-                            this,
-                            "A letter is already being sent.",
-                            Toast.LENGTH_SHORT
-                        ).show()
-
-                    } else {
-
-                        pendingLetter = letter
-                        pendingRecipientAddress = recipientAddress
-
-                        sendPersonalizedLetter(letter)
-                    }
-
-                } else {
-
-                    Toast.makeText(
-                        this,
-                        "Unable to read the letter or identify its recipient.",
-                        Toast.LENGTH_LONG
-                    ).show()
-                }
+                handleComposedLetterResult(result.data)
             }
         }
+
+// INCOMING LETTER SCREEN
+
+    private val incomingLetterLauncher =
+        registerForActivityResult(
+            ActivityResultContracts.StartActivityForResult()
+        ) { result ->
+
+            isIncomingScreenOpen = false
+
+            if (result.resultCode == RESULT_OK) {
+
+                handleComposedLetterResult(result.data)
+            }
+
+            showPendingIncomingPopup()
+        }
+
+// SHARED NORMAL LETTER AND REPLY HANDLING
+
+    private fun handleComposedLetterResult(
+        data: Intent?
+    ) {
+
+        val encodedLetter = data?.getStringExtra(
+            LetterComposerActivity.EXTRA_LETTER
+        )
+
+        val recipientAddress = data?.getStringExtra(
+            BluetoothRadarActivity.EXTRA_RECIPIENT_ADDRESS
+        )
+
+        val letter = encodedLetter?.let {
+            LetterProtocol.decode(it)
+        }
+
+        if (
+            letter == null ||
+            recipientAddress.isNullOrBlank()
+        ) {
+
+            Toast.makeText(
+                this,
+                "Unable to read the letter or identify its recipient.",
+                Toast.LENGTH_LONG
+            ).show()
+
+            return
+        }
+
+        if (isSendingLetter) {
+
+            Toast.makeText(
+                this,
+                "A letter is already being sent.",
+                Toast.LENGTH_SHORT
+            ).show()
+
+            return
+        }
+
+        pendingLetter = letter
+        pendingRecipientAddress = recipientAddress
+
+        sendPersonalizedLetter(letter)
+    }
+
 
     private val enableBluetoothLauncher =
         registerForActivityResult(
@@ -150,10 +230,10 @@ class MainActivity : AppCompatActivity() {
         super.onCreate(savedInstanceState)
 
         enableEdgeToEdge()
-        setContentView(R.layout.activity_main)
+        setContentView(R.layout.layout_main_interface)
 
         ViewCompat.setOnApplyWindowInsetsListener(
-            findViewById(R.id.main)
+            findViewById(R.id.mainInterface)
         ) { v, insets ->
 
             val systemBars = insets.getInsets(
@@ -177,6 +257,9 @@ class MainActivity : AppCompatActivity() {
         letterDao = LetterDatabase.getDatabase(this).letterDao()
 
         setupBluetoothUI()
+        setupMainInterface()
+        initializeIncomingLetterStorage()
+        observeSettingsBluetoothStatus()
 
         checkBluetoothAvailability()
         requestBluetoothPermissions()
@@ -222,9 +305,14 @@ class MainActivity : AppCompatActivity() {
                     underline = letter.underline,
                     alignment = letter.alignment,
 
-                    // Collection management
+                // Collection management
                     isDraft = false,
-                    isFavorite = false
+                    isFavorite = false,
+
+                // Sticker customization
+                    stickersJson = LetterSerializer
+                        .stickersToJson(letter.stickers)
+                        .toString()
                 )
 
                 withContext(Dispatchers.IO) {
@@ -286,7 +374,9 @@ class MainActivity : AppCompatActivity() {
     // Creates the temporary Bluetooth testing interface.
     private fun setupBluetoothUI() {
 
-        val root = findViewById<android.view.ViewGroup>(R.id.main)
+        val root = findViewById<FrameLayout>(
+            R.id.mainScreenContainer
+        )
 
         val scrollView = ScrollView(this)
 
@@ -312,6 +402,16 @@ class MainActivity : AppCompatActivity() {
                 )
 
                 letterComposerLauncher.launch(intent)
+            }
+        }
+
+        val incomingLettersButton = Button(this).apply {
+
+            text = "Incoming Letters 💌"
+
+            setOnClickListener {
+
+                showPendingIncomingLetters()
             }
         }
 
@@ -559,6 +659,7 @@ class MainActivity : AppCompatActivity() {
 
         container.addView(title)
         container.addView(myLettersButton)
+        container.addView(incomingLettersButton)
         container.addView(writeLetterButton)
         container.addView(radarTestButton)
         container.addView(sendingPreviewButton)
@@ -587,7 +688,18 @@ class MainActivity : AppCompatActivity() {
         container.addView(receivedMessagesText)
 
         scrollView.addView(container)
-        root.addView(scrollView)
+
+        bluetoothTestingScreen = scrollView
+
+        bluetoothTestingScreen.visibility = View.GONE
+
+        root.addView(
+            bluetoothTestingScreen,
+            FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.MATCH_PARENT
+            )
+        )
     }
 
     // Sends an ordinary text message.
@@ -1093,6 +1205,291 @@ class MainActivity : AppCompatActivity() {
         )
     }
 
+// PROCESS A RECEIVED PERSONALIZED LETTER
+
+    private fun handleIncomingLetter(
+        letter: Letter,
+        senderAddress: String
+    ) {
+
+        if (!processingIncomingLetterIds.add(letter.id)) {
+            return
+        }
+
+        lifecycleScope.launch {
+
+            try {
+
+                // Ensure persistent storage is initialized.
+
+                IncomingLetterManager.initialize(
+                    applicationContext
+                )
+
+                // Check whether the letter was already accepted.
+
+                val existingLetter =
+                    withContext(Dispatchers.IO) {
+
+                        letterDao.getLetterById(letter.id)
+                    }
+
+                if (existingLetter != null) {
+
+                    if (
+                        existingLetter.isReceived &&
+                        !existingLetter.isDraft
+                    ) {
+
+                        sendLetterAcknowledgment(
+                            letterId = letter.id,
+                            recipientAddress = senderAddress
+                        )
+
+                    } else {
+
+                        appendMessage(
+                            "Received a conflicting letter ID."
+                        )
+                    }
+
+                    return@launch
+                }
+
+                // Store the pending request in Room.
+
+                if (
+                    !IncomingLetterManager.hasIncomingLetter(
+                        letter.id
+                    ) &&
+                    letter.id !in shownIncomingLetterIds
+                ) {
+
+                    IncomingLetterManager.addIncomingLetter(
+                        IncomingLetter(
+                            letter = letter,
+                            senderAddress = senderAddress
+                        )
+                    )
+
+                    appendMessage(
+                        "💌 Incoming letter from ${letter.senderName}. " +
+                                "Awaiting recipient's decision."
+                    )
+
+                    pendingIncomingPopupIds.add(letter.id)
+
+                    showPendingIncomingPopup()
+                }
+
+                // Confirm delivery only after successful storage
+                // or recognition of a previously handled letter.
+
+                sendLetterAcknowledgment(
+                    letterId = letter.id,
+                    recipientAddress = senderAddress
+                )
+
+
+            } catch (
+                exception: kotlinx.coroutines.CancellationException
+            ) {
+
+                throw exception
+
+            } catch (exception: Exception) {
+
+                appendMessage(
+                    "Unable to store the incoming letter."
+                )
+
+            } finally {
+
+                processingIncomingLetterIds.remove(letter.id)
+            }
+        }
+    }
+
+    private fun showPendingIncomingLetters() {
+
+        if (isIncomingScreenOpen || isSendingLetter) return
+
+        val pendingLetters =
+            IncomingLetterManager.pendingLetters.value
+
+        if (pendingLetters.isEmpty()) {
+
+            Toast.makeText(
+                this,
+                "No pending incoming letters.",
+                Toast.LENGTH_SHORT
+            ).show()
+
+            return
+        }
+
+        val letterOptions = pendingLetters.map { incoming ->
+
+            "Letter from ${
+                incoming.letter.senderName.ifBlank {
+                    "Someone"
+                }
+            }"
+
+        }.toTypedArray()
+
+        AlertDialog.Builder(this)
+
+            .setTitle("Incoming Letters")
+
+            .setItems(letterOptions) { _, which ->
+
+                val letterId =
+                    pendingLetters[which].letter.id
+
+                if (
+                    IncomingLetterManager.hasIncomingLetter(
+                        letterId
+                    )
+                ) {
+
+                    launchIncomingLetter(letterId)
+                }
+            }
+
+            .setNegativeButton("Cancel", null)
+
+            .show()
+    }
+
+    private fun showPendingIncomingPopup() {
+
+        if (isFinishing || isDestroyed) return
+
+        if (!lifecycle.currentState.isAtLeast(
+                Lifecycle.State.RESUMED
+            )
+        ) return
+
+        if (isIncomingScreenOpen || isSendingLetter) return
+
+        while (pendingIncomingPopupIds.isNotEmpty()) {
+
+            val letterId = pendingIncomingPopupIds.first()
+
+            pendingIncomingPopupIds.remove(letterId)
+
+            if (letterId in shownIncomingLetterIds) continue
+
+            if (!IncomingLetterManager.hasIncomingLetter(letterId)) {
+                continue
+            }
+
+            launchIncomingLetter(letterId)
+
+            return
+        }
+    }
+
+    private fun launchIncomingLetter(
+        letterId: String,
+        autoAccept: Boolean = false
+    ) {
+
+        if (isFinishing || isDestroyed) return
+
+        if (isIncomingScreenOpen || isSendingLetter) return
+
+        if (
+            !IncomingLetterManager.hasIncomingLetter(
+                letterId
+            )
+        ) return
+
+        isIncomingScreenOpen = true
+
+        shownIncomingLetterIds.add(letterId)
+
+        val intent = Intent(
+            this,
+            IncomingLetterActivity::class.java
+        ).apply {
+
+            putExtra(
+                IncomingLetterActivity.EXTRA_LETTER_ID,
+                letterId
+            )
+
+            putExtra(
+                IncomingLetterActivity.EXTRA_AUTO_ACCEPT,
+                autoAccept
+            )
+        }
+
+        try {
+
+            incomingLetterLauncher.launch(intent)
+
+        } catch (exception: Exception) {
+
+            isIncomingScreenOpen = false
+
+            shownIncomingLetterIds.remove(letterId)
+
+            Toast.makeText(
+                this,
+                "Unable to open the incoming letter.",
+                Toast.LENGTH_SHORT
+            ).show()
+        }
+    }
+
+
+    private fun declineInboxRequest(
+        letterId: String
+    ) {
+
+        if (isIncomingScreenOpen) return
+
+        val request =
+            IncomingLetterManager.getIncomingLetter(
+                letterId
+            ) ?: return
+
+        lifecycleScope.launch {
+
+            try {
+
+                // Permanently remove the pending request.
+
+                IncomingLetterManager.removeIncomingLetter(
+                    request.letter.id
+                )
+
+                shownIncomingLetterIds.add(
+                    request.letter.id
+                )
+
+                Toast.makeText(
+                    this@MainActivity,
+                    "Letter request declined.",
+                    Toast.LENGTH_SHORT
+                ).show()
+
+            } catch (e: kotlinx.coroutines.CancellationException) {
+
+                throw e
+
+            } catch (e: Exception) {
+
+                Toast.makeText(
+                    this@MainActivity,
+                    "Unable to decline the letter. Please try again.",
+                    Toast.LENGTH_SHORT
+                ).show()
+            }
+        }
+    }
 
     // Receives messages and saves valid letters.
 
@@ -1104,30 +1501,14 @@ class MainActivity : AppCompatActivity() {
 
                 runOnUiThread {
 
+
                     val letter = LetterProtocol.decode(message)
 
                     if (letter != null) {
 
-                        appendMessage(
-                            "💌 Letter Received\n" +
-                                    "From: ${letter.senderName}\n" +
-                                    "To: ${letter.recipientName}\n" +
-                                    "Message: ${letter.message}\n" +
-                                    "Stationery: ${letter.stationeryId}\n" +
-                                    "Letter ID: ${letter.id}"
-                        )
-
-                        saveLetter(
+                        handleIncomingLetter(
                             letter = letter,
-                            isReceived = true,
-
-                            onSaved = {
-
-                                sendLetterAcknowledgment(
-                                    letterId = letter.id,
-                                    recipientAddress = senderAddress
-                                )
-                            }
+                            senderAddress = senderAddress
                         )
 
                     } else if (
@@ -1526,6 +1907,556 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
+    private fun initializeIncomingLetterStorage() {
+
+        lifecycleScope.launch {
+
+            try {
+
+                IncomingLetterManager.initialize(
+                    applicationContext
+                )
+
+                inboxScreenController?.refreshRequests()
+
+            } catch (e: kotlinx.coroutines.CancellationException) {
+
+                throw e
+
+            } catch (e: Exception) {
+
+                Toast.makeText(
+                    this@MainActivity,
+                    "Unable to load letter requests.",
+                    Toast.LENGTH_LONG
+                ).show()
+            }
+        }
+    }
+
+    private fun setupMainInterface() {
+
+        mainScreenContainer =
+            findViewById(R.id.mainScreenContainer)
+
+        mainHomeScreen =
+            findViewById(R.id.mainHomeScreen)
+
+        mainInboxScreen =
+            findViewById(R.id.mainInboxScreen)
+
+        mainInboxScreen.visibility = View.GONE
+
+        mainBottomNavigation =
+            findViewById(R.id.mainBottomNavigation)
+
+        mainSettingsScreen = layoutInflater.inflate(
+            R.layout.layout_settings,
+            mainScreenContainer,
+            false
+        )
+
+        mainSettingsScreen.visibility = View.GONE
+
+        mainScreenContainer.addView(mainSettingsScreen)
+
+        mainSavedScreen = layoutInflater.inflate(
+            R.layout.activity_letter_collection,
+            mainScreenContainer,
+            false
+        )
+
+        mainSavedScreen.visibility = View.GONE
+
+        mainScreenContainer.addView(mainSavedScreen)
+
+        savedScreenController = SavedScreenController(
+
+            activity = this,
+
+            savedView = mainSavedScreen,
+
+            letterDao = letterDao,
+
+            onOpenDraft = { intent ->
+
+                letterComposerLauncher.launch(intent)
+            }
+        )
+
+        settingsScreenController = SettingsScreenController(
+
+            activity = this,
+
+            settingsView = mainSettingsScreen,
+
+            connectionManager = connectionManager,
+
+            onConnectionAction = {
+
+                handleSettingsConnectionAction()
+            },
+
+            onOpenRadar = {
+
+                openSettingsBluetoothRadar()
+            }
+        )
+
+        homeScreenController = HomeScreenController(
+
+            homeView = mainHomeScreen,
+
+            lifecycleOwner = this,
+
+            letterDao = letterDao,
+
+            onOpenArchive = { archiveType ->
+
+                openMainArchive(archiveType)
+            },
+
+            onOpenLetter = { letter ->
+
+                openHomeMemoryLetter(letter)
+            },
+
+            onBluetoothClick = {
+
+                showMainSettings()
+            }
+        )
+
+
+        inboxScreenController = InboxScreenController(
+
+            inboxView = mainInboxScreen,
+
+            lifecycleOwner = this,
+
+            onAcceptRequest = { request ->
+
+                launchIncomingLetter(
+                    letterId = request.letter.id,
+                    autoAccept = true
+                )
+            },
+
+            onDeclineRequest = { request ->
+
+                declineInboxRequest(
+                    request.letter.id
+                )
+            },
+
+            onPendingCountChanged = { count ->
+
+                mainBottomNavigation.setInboxPendingCount(count)
+            }
+        )
+
+
+        mainBottomNavigation.setOnTabSelectedListener { tab ->
+
+            when (tab) {
+
+                BottomNavigationView.Tab.HOME -> {
+
+                    showMainHome()
+                }
+
+                BottomNavigationView.Tab.SAVED -> {
+
+                    showMainSaved()
+                }
+
+                BottomNavigationView.Tab.CREATE -> {
+
+                    openLetterComposer()
+                }
+
+                BottomNavigationView.Tab.INBOX -> {
+
+                    openMainInbox()
+                }
+
+                BottomNavigationView.Tab.SETTINGS -> {
+
+                    showMainSettings()
+                }
+            }
+        }
+
+        showMainHome()
+    }
+
+    private fun showMainSaved(
+        tab: SavedScreenController.CollectionTab? = null
+    ) {
+
+        mainHomeScreen.visibility = View.GONE
+
+        mainInboxScreen.visibility = View.GONE
+
+        mainSettingsScreen.visibility = View.GONE
+
+        bluetoothTestingScreen.visibility = View.GONE
+
+        mainSavedScreen.visibility = View.VISIBLE
+
+        mainBottomNavigation.setSelectedTab(
+            BottomNavigationView.Tab.SAVED
+        )
+
+        savedScreenController?.show(tab)
+    }
+
+    private fun showMainHome() {
+
+        mainHomeScreen.visibility = View.VISIBLE
+
+        mainInboxScreen.visibility = View.GONE
+
+        mainSettingsScreen.visibility = View.GONE
+
+        bluetoothTestingScreen.visibility = View.GONE
+
+        mainBottomNavigation.setSelectedTab(
+            BottomNavigationView.Tab.HOME
+        )
+
+        mainSavedScreen.visibility = View.GONE
+
+        savedScreenController?.hide()
+
+        refreshHomeBluetoothStatus()
+    }
+
+    private fun showMainSettings() {
+
+        mainHomeScreen.visibility = View.GONE
+
+        mainInboxScreen.visibility = View.GONE
+
+        bluetoothTestingScreen.visibility = View.GONE
+
+        mainSettingsScreen.visibility = View.VISIBLE
+
+        mainBottomNavigation.setSelectedTab(
+            BottomNavigationView.Tab.SETTINGS
+        )
+
+        mainSavedScreen.visibility = View.GONE
+
+        savedScreenController?.hide()
+
+        settingsScreenController?.refreshPenName()
+
+        refreshHomeBluetoothStatus()
+    }
+
+    @Suppress("MissingPermission")
+    private fun handleSettingsConnectionAction() {
+
+            if (isFinishing || isDestroyed) return
+
+            if (!hasConnectPermission()) {
+
+                requestBluetoothPermissions()
+
+                return
+            }
+
+            val adapter =
+                discoveryManager.getBluetoothAdapter()
+
+            if (adapter == null || !adapter.isEnabled) {
+
+                checkBluetoothStatus()
+
+                return
+            }
+
+            if (isConnecting || isSendingLetter) {
+
+                Toast.makeText(
+                    this,
+                    "Please wait for the current operation to finish.",
+                    Toast.LENGTH_SHORT
+                ).show()
+
+                return
+            }
+
+            when {
+
+                // DISCONNECT THE CURRENT DEVICE
+
+                connectionManager.isConnected() -> {
+
+                    handleTransferDisconnection(
+                        "Bluetooth was disconnected before delivery was confirmed."
+                    )
+
+                    connectionManager.disconnect()
+
+                    isConnecting = false
+
+                    selectedDevice = null
+
+                    connectionStatusText.text =
+                        "Status: Disconnected"
+
+                    Toast.makeText(
+                        this,
+                        "Device disconnected.",
+                        Toast.LENGTH_SHORT
+                    ).show()
+                }
+
+                // STOP LISTENING
+
+                connectionManager.isListening() -> {
+
+                    connectionManager.stopServer()
+
+                    connectionStatusText.text =
+                        "Status: Not connected"
+                }
+
+                // START LISTENING
+
+                else -> {
+
+                    discoveryManager.stopDiscovery()
+
+                    connectionStatusText.text =
+                        "Status: Waiting for connection..."
+
+                    connectionManager.startServer(
+
+                        onConnected = {
+
+                            runOnUiThread {
+
+                                if (!isFinishing && !isDestroyed) {
+
+                                    isConnecting = false
+
+                                    if (connectionManager.isConnected()) {
+
+                                        connectionStatusText.text =
+                                            "Status: Connected! (Receiver)"
+
+                                        startReceivingMessages()
+
+                                        Toast.makeText(
+                                            this@MainActivity,
+                                            "Device connected!",
+                                            Toast.LENGTH_SHORT
+                                        ).show()
+                                    }
+
+                                    refreshHomeBluetoothStatus()
+                                }
+                            }
+                        },
+
+                        onError = { error ->
+
+                            runOnUiThread {
+
+                                if (!isFinishing && !isDestroyed) {
+
+                                    isConnecting = false
+
+                                    connectionStatusText.text =
+                                        "Status: $error"
+
+                                    refreshHomeBluetoothStatus()
+
+                                    Toast.makeText(
+                                        this@MainActivity,
+                                        error,
+                                        Toast.LENGTH_LONG
+                                    ).show()
+                                }
+                            }
+                        }
+                    )
+                }
+            }
+
+            refreshHomeBluetoothStatus()
+        }
+
+
+// OPEN BLUETOOTH RADAR FROM SETTINGS
+
+        @Suppress("MissingPermission")
+        private fun openSettingsBluetoothRadar() {
+
+            if (isFinishing || isDestroyed) return
+
+            if (!hasConnectPermission()) {
+
+                requestBluetoothPermissions()
+
+                return
+            }
+
+            val adapter =
+                discoveryManager.getBluetoothAdapter()
+
+            if (adapter == null || !adapter.isEnabled) {
+
+                checkBluetoothStatus()
+
+                return
+            }
+
+            if (isConnecting || isSendingLetter) {
+
+                Toast.makeText(
+                    this,
+                    "Please wait for the current operation to finish.",
+                    Toast.LENGTH_SHORT
+                ).show()
+
+                return
+            }
+
+            // Stop waiting for incoming connections
+            // before searching for an outgoing connection.
+
+            connectionManager.stopServer()
+
+            discoveryManager.stopDiscovery()
+
+            refreshHomeBluetoothStatus()
+
+            val intent = Intent(
+                this,
+                BluetoothRadarActivity::class.java
+            )
+
+            startActivity(intent)
+        }
+
+    private fun openMainArchive(
+        archiveType: ArchiveCardView.ArchiveType?
+    ) {
+
+        val collectionTab =
+            SavedScreenController.CollectionTab.entries
+                .firstOrNull {
+                    it.name == archiveType?.name
+                }
+
+        showMainSaved(collectionTab)
+    }
+
+    private fun openMainInbox() {
+
+        mainHomeScreen.visibility = View.GONE
+
+        bluetoothTestingScreen.visibility = View.GONE
+
+        mainSettingsScreen.visibility = View.GONE
+
+        mainInboxScreen.visibility = View.VISIBLE
+
+        mainBottomNavigation.setSelectedTab(
+            BottomNavigationView.Tab.INBOX
+        )
+
+        inboxScreenController?.refreshRequests()
+
+        mainSavedScreen.visibility = View.GONE
+
+        savedScreenController?.hide()
+    }
+
+    private fun restoreMainNavigationSelection() {
+
+        val selectedTab = when {
+
+            mainSavedScreen.visibility == View.VISIBLE ->
+                BottomNavigationView.Tab.SAVED
+
+            mainInboxScreen.visibility == View.VISIBLE ->
+                BottomNavigationView.Tab.INBOX
+
+            mainSettingsScreen.visibility == View.VISIBLE ->
+                BottomNavigationView.Tab.SETTINGS
+
+            else ->
+                BottomNavigationView.Tab.HOME
+        }
+
+        mainBottomNavigation.setSelectedTab(selectedTab)
+    }
+
+
+    private fun openHomeMemoryLetter(
+        letter: LetterEntity
+    ) {
+
+        SavedLetterViewer.show(
+
+            activity = this,
+
+            letter = letter,
+
+            letterDao = letterDao
+        )
+    }
+
+
+    @Suppress("MissingPermission")
+    private fun refreshHomeBluetoothStatus() {
+
+        val bluetoothManager =
+            getSystemService(
+                Context.BLUETOOTH_SERVICE
+            ) as? BluetoothManager
+
+        val adapter = bluetoothManager?.adapter
+
+        val status = when {
+
+            adapter == null -> {
+
+                BluetoothStatusView.Status.UNAVAILABLE
+            }
+
+            !hasConnectPermission() -> {
+
+                BluetoothStatusView.Status.UNKNOWN
+            }
+
+            !adapter.isEnabled -> {
+
+                BluetoothStatusView.Status.OFF
+            }
+
+            connectionManager.isConnected() -> {
+
+                BluetoothStatusView.Status.CONNECTED
+            }
+
+            else -> {
+
+                BluetoothStatusView.Status.DISCONNECTED
+            }
+        }
+
+        homeScreenController?.updateBluetoothStatus(
+            status
+        )
+        settingsScreenController?.refreshBluetoothState()
+    }
+
     @Suppress("MissingPermission")
     private fun checkBluetoothStatus(
         showEnableDialog: Boolean = true
@@ -1596,6 +2527,28 @@ class MainActivity : AppCompatActivity() {
         startReceivingMessages()
     }
 
+    private fun observeSettingsBluetoothStatus() {
+
+        lifecycleScope.launch {
+
+            repeatOnLifecycle(Lifecycle.State.RESUMED) {
+
+                while (true) {
+
+                    if (
+                        mainSettingsScreen.visibility == View.VISIBLE ||
+                        mainHomeScreen.visibility == View.VISIBLE
+                    ) {
+
+                        refreshHomeBluetoothStatus()
+                    }
+
+                    delay(750L)
+                }
+            }
+        }
+    }
+
     override fun onStart() {
 
         super.onStart()
@@ -1605,6 +2558,22 @@ class MainActivity : AppCompatActivity() {
         synchronizeBluetoothConnection()
     }
 
+
+    override fun onResume() {
+
+        super.onResume()
+
+        refreshHomeBluetoothStatus()
+    }
+
+    override fun onPostResume() {
+
+        super.onPostResume()
+
+        showPendingIncomingPopup()
+    }
+
+
     override fun onStop() {
 
         discoveryManager.unregisterReceiver()
@@ -1613,10 +2582,26 @@ class MainActivity : AppCompatActivity() {
         super.onStop()
     }
 
+
     override fun onDestroy() {
+
+        settingsScreenController?.release()
+
+        savedScreenController?.release()
+
+        settingsScreenController = null
+
+        inboxScreenController?.release()
+
+        inboxScreenController = null
+
+        homeScreenController?.release()
+
+        homeScreenController = null
 
         connectionManager.disconnect()
 
         super.onDestroy()
     }
+
 }
