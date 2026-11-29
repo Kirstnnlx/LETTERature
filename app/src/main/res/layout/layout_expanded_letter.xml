@@ -1,0 +1,130 @@
+<?xml version="1.0" encoding="utf-8"?>
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    xmlns:tools="http://schemas.android.com/tools"
+    android:id="@+id/expandedLetterOverlay"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="#55241C30"
+    android:clickable="true"
+    android:focusable="true"
+    android:visibility="gone"
+    tools:visibility="visible">
+
+    <!-- Expanded letter content -->
+
+    <LinearLayout
+        android:id="@+id/expandedLetterContent"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_gravity="center"
+        android:orientation="vertical"
+        android:gravity="center_horizontal"
+        android:paddingStart="12dp"
+        android:paddingEnd="12dp"
+        android:paddingTop="16dp"
+        android:paddingBottom="16dp"
+        android:clickable="true">
+
+        <!-- Close button -->
+
+        <androidx.appcompat.widget.AppCompatButton
+            android:id="@+id/closeExpandedLetterButton"
+            android:layout_width="44dp"
+            android:layout_height="44dp"
+            android:layout_gravity="end"
+            android:layout_marginBottom="14dp"
+            android:background="@drawable/bg_letter_overlay_close"
+            android:backgroundTint="@null"
+            app:backgroundTint="@null"
+            android:stateListAnimator="@null"
+            android:minWidth="0dp"
+            android:minHeight="0dp"
+            android:padding="0dp"
+            android:gravity="center"
+            android:text="×"
+            android:textAllCaps="false"
+            android:textColor="#342530"
+            android:textSize="27sp"
+            android:contentDescription="Close expanded letter" />
+
+        <!-- Actual personalized stationery -->
+
+        <FrameLayout
+            android:id="@+id/expandedStationeryContainer"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:clipChildren="false"
+            android:clipToPadding="false"
+            android:elevation="8dp"
+            android:clickable="true"
+            tools:layout_height="320dp"
+            tools:background="#EADCC7" />
+
+        <!-- Sender information -->
+
+        <TextView
+            android:id="@+id/expandedLetterSender"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="18dp"
+            android:gravity="center"
+            android:fontFamily="serif"
+            android:textColor="#FAF5EC"
+            android:textSize="16sp"
+            tools:text="From Jade" />
+
+        <!-- Letter actions -->
+
+        <LinearLayout
+            android:id="@+id/expandedLetterActions"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="20dp"
+            android:orientation="horizontal">
+
+            <!-- Favorite -->
+
+            <androidx.appcompat.widget.AppCompatButton
+                android:id="@+id/favoriteExpandedLetterButton"
+                android:layout_width="0dp"
+                android:layout_height="50dp"
+                android:layout_weight="1"
+                android:layout_marginEnd="6dp"
+                android:background="@drawable/bg_letter_overlay_favorite"
+                android:backgroundTint="@null"
+                app:backgroundTint="@null"
+                android:stateListAnimator="@null"
+                android:minWidth="0dp"
+                android:minHeight="0dp"
+                android:text="♡ Favorite"
+                android:textAllCaps="false"
+                android:textColor="#943D46"
+                android:textSize="15sp"
+                android:textStyle="bold" />
+
+            <!-- Reply -->
+
+            <androidx.appcompat.widget.AppCompatButton
+                android:id="@+id/replyExpandedLetterButton"
+                android:layout_width="0dp"
+                android:layout_height="50dp"
+                android:layout_weight="1"
+                android:layout_marginStart="6dp"
+                android:background="@drawable/bg_incoming_accept"
+                android:backgroundTint="@null"
+                app:backgroundTint="@null"
+                android:stateListAnimator="@null"
+                android:minWidth="0dp"
+                android:minHeight="0dp"
+                android:text="Reply"
+                android:textAllCaps="false"
+                android:textColor="#FFF7EF"
+                android:textSize="15sp"
+                android:textStyle="bold" />
+
+        </LinearLayout>
+
+    </LinearLayout>
+
+</FrameLayout>

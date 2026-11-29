@@ -1,0 +1,43 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools"
+    android:id="@+id/mainInterface"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="#F7F2EB"
+    android:orientation="vertical"
+    android:clipChildren="false"
+    android:clipToPadding="false">
+
+    <!-- MAIN SCREEN CONTENT -->
+
+    <FrameLayout
+        android:id="@+id/mainScreenContainer"
+        android:layout_width="match_parent"
+        android:layout_height="0dp"
+        android:layout_weight="1">
+
+        <include
+            android:id="@+id/mainHomeScreen"
+            layout="@layout/layout_home"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent" />
+
+        <include
+            android:id="@+id/mainInboxScreen"
+            layout="@layout/layout_inbox"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:visibility="gone" />
+
+    </FrameLayout>
+
+    <!-- FIXED BOTTOM NAVIGATION -->
+
+    <com.example.letterature.ui.BottomNavigationView
+        android:id="@+id/mainBottomNavigation"
+        android:layout_width="match_parent"
+        android:layout_height="94dp"
+        android:background="@android:color/transparent" />
+
+</LinearLayout>

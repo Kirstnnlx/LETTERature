@@ -1,0 +1,192 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools"
+    android:id="@+id/main"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:orientation="vertical"
+    android:background="#FAF9F7"
+    tools:context=".LetterComposerActivity">
+
+    <ScrollView
+        android:layout_width="match_parent"
+        android:layout_height="0dp"
+        android:layout_weight="1"
+        android:fillViewport="true">
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="vertical"
+            android:padding="24dp">
+
+            <TextView
+                android:id="@+id/composerTitle"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:text="Write a Letter"
+                android:textSize="26sp"
+                android:textStyle="bold"
+                android:textColor="#382B25" />
+
+            <TextView
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="8dp"
+                android:text="Put your thoughts into words."
+                android:textSize="14sp"
+                android:textColor="#795548" />
+
+            <!-- Sender -->
+
+            <TextView
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="24dp"
+                android:text="From"
+                android:textSize="16sp"
+                android:textStyle="bold"
+                android:textColor="#382B25" />
+
+            <EditText
+                android:id="@+id/senderNameInput"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="4dp"
+                android:minHeight="48dp"
+                android:hint="Your name"
+                android:inputType="textPersonName|textCapWords"
+                android:maxLines="1"
+                android:maxLength="50"
+                android:textColor="#382B25"
+                android:textColorHint="#82756F" />
+
+            <!-- Recipient -->
+
+            <TextView
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="16dp"
+                android:text="To"
+                android:textSize="16sp"
+                android:textStyle="bold"
+                android:textColor="#382B25" />
+
+            <EditText
+                android:id="@+id/recipientNameInput"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="4dp"
+                android:minHeight="48dp"
+                android:hint="Recipient's name"
+                android:inputType="textPersonName|textCapWords"
+                android:maxLines="1"
+                android:maxLength="50"
+                android:textColor="#382B25"
+                android:textColorHint="#82756F" />
+
+            <!-- Letter Message -->
+
+            <TextView
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="16dp"
+                android:text="Your Letter"
+                android:textSize="16sp"
+                android:textStyle="bold"
+                android:textColor="#382B25" />
+
+            <EditText
+                android:id="@+id/letterMessageInput"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="8dp"
+                android:background="#FFFFFF"
+                android:gravity="top|start"
+                android:hint="Dear..."
+                android:inputType="textMultiLine|textCapSentences"
+                android:minHeight="220dp"
+                android:maxLength="5000"
+                android:padding="16dp"
+                android:textSize="16sp"
+                android:textColor="#382B25"
+                android:textColorHint="#82756F" />
+
+            <!-- Stationery Selection -->
+
+            <TextView
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="24dp"
+                android:text="Choose Stationery"
+                android:textSize="16sp"
+                android:textStyle="bold"
+                android:textColor="#382B25" />
+
+            <RadioGroup
+                android:id="@+id/stationeryRadioGroup"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="8dp"
+                android:orientation="vertical"
+                android:checkedButton="@id/classicStationery">
+
+                <RadioButton
+                    android:id="@+id/classicStationery"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:minHeight="48dp"
+                    android:buttonTint="#795548"
+                    android:text="Classic Paper"
+                    android:textColor="#382B25" />
+
+                <RadioButton
+                    android:id="@+id/floralStationery"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:minHeight="48dp"
+                    android:buttonTint="#795548"
+                    android:text="Vintage Floral"
+                    android:textColor="#382B25" />
+
+                <RadioButton
+                    android:id="@+id/blueStationery"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:minHeight="48dp"
+                    android:buttonTint="#795548"
+                    android:text="Dusty Blue"
+                    android:textColor="#382B25" />
+
+            </RadioGroup>
+
+            <!-- Preview Button -->
+
+            <Button
+                android:id="@+id/previewLetterButton"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="24dp"
+                android:minHeight="48dp"
+                android:backgroundTint="#795548"
+                android:text="Preview Letter"
+                android:textColor="#FFFFFF" />
+
+            <!-- Send Button -->
+
+            <Button
+                android:id="@+id/sendLetterButton"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="8dp"
+                android:minHeight="48dp"
+                android:backgroundTint="#8B4148"
+                android:text="Send Letter"
+                android:textColor="#FFFFFF"
+                android:enabled="false" />
+
+        </LinearLayout>
+
+    </ScrollView>
+
+</LinearLayout>

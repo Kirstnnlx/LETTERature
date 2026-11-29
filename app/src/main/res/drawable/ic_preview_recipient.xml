@@ -1,0 +1,90 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="54dp"
+    android:height="54dp"
+    android:viewportWidth="64"
+    android:viewportHeight="64">
+
+    <!-- Warm circular background -->
+
+    <path
+        android:pathData="M32,3 A29,29 0,1 1,32 61 A29,29 0,1 1,32 3 Z"
+        android:fillColor="#F0E8DD" />
+
+    <!-- Vintage dusty blue phone -->
+
+    <group
+        android:rotation="-10"
+        android:pivotX="28"
+        android:pivotY="30">
+
+        <path
+            android:pathData="M21,5 H39 Q45,5 45,11 V52 Q45,58 39,58 H21 Q15,58 15,52 V11 Q15,5 21,5 Z"
+            android:fillColor="#AEC5D9"
+            android:strokeColor="#7895AB"
+            android:strokeWidth="1.3" />
+
+        <!-- Phone screen -->
+
+        <path
+            android:pathData="M21,12 H39 Q41,12 41,14 V46 Q41,48 39,48 H21 Q19,48 19,46 V14 Q19,12 21,12 Z"
+            android:fillColor="#FFF7EF" />
+
+        <!-- Speaker and home indicator -->
+
+        <path
+            android:pathData="M27,8 H33 M27,53 H33"
+            android:fillColor="#00000000"
+            android:strokeColor="#7895AB"
+            android:strokeWidth="1.3"
+            android:strokeLineCap="round" />
+
+    </group>
+
+    <!-- Parchment envelope -->
+
+    <group
+        android:rotation="12"
+        android:pivotX="42"
+        android:pivotY="39">
+
+        <path
+            android:pathData="M29,29 H56 Q58,29 58,31 V49 Q58,51 56,51 H29 Q27,51 27,49 V31 Q27,29 29,29 Z"
+            android:fillColor="#DCC5A3"
+            android:strokeColor="#AD9272"
+            android:strokeWidth="1" />
+
+        <!-- Envelope folds -->
+
+        <path
+            android:pathData="M27,29 L42,41 L58,29 M27,51 L38,39 M58,51 L47,39"
+            android:fillColor="#00000000"
+            android:strokeColor="#AD9272"
+            android:strokeWidth="1"
+            android:strokeLineJoin="round" />
+
+        <!-- Crimson wax seal -->
+
+        <path
+            android:pathData="M42,35 A5,5 0,1 1,42 45 A5,5 0,1 1,42 35 Z"
+            android:fillColor="#943D46" />
+
+        <!-- Heart imprint -->
+
+        <path
+            android:pathData="M42,43 C35,38 40,35 42,38 C46,35 49,38 42,43 Z"
+            android:fillColor="#E6B6AE" />
+
+    </group>
+
+    <!-- Golden sparkles -->
+
+    <path
+        android:pathData="M53,6 Q54,11 59,12 Q54,13 53,18 Q52,13 47,12 Q52,11 53,6 Z"
+        android:fillColor="#C6A267" />
+
+    <path
+        android:pathData="M7,39 Q8,42 11,43 Q8,44 7,47 Q6,44 3,43 Q6,42 7,39 Z"
+        android:fillColor="#C6A267" />
+
+</vector>

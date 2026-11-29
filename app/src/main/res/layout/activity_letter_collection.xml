@@ -1,0 +1,330 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout
+    xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools"
+    android:id="@+id/savedScreen"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:orientation="vertical"
+    android:paddingStart="20dp"
+    android:paddingEnd="20dp"
+    android:paddingTop="24dp"
+    android:paddingBottom="12dp"
+    android:background="#F7F2EB"
+    tools:context=".LetterCollectionActivity"
+    xmlns:app="http://schemas.android.com/apk/res-auto">
+
+    <!-- SAVED HEADER -->
+
+    <LinearLayout
+        android:id="@+id/savedHeader"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="horizontal"
+        android:gravity="center_vertical">
+
+        <LinearLayout
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:orientation="vertical">
+
+            <TextView
+                android:id="@+id/collectionTitle"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:fontFamily="serif"
+                android:includeFontPadding="false"
+                android:text="Saved notes"
+                android:textColor="#382B25"
+                android:textSize="30sp"
+                android:textStyle="bold" />
+
+            <TextView
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="5dp"
+                android:text="Every letter holds a story."
+                android:textColor="#927B6C"
+                android:textSize="12sp" />
+
+        </LinearLayout>
+
+        <ImageView
+            android:id="@+id/savedHeaderIcon"
+            android:layout_width="64dp"
+            android:layout_height="64dp"
+            android:layout_marginStart="12dp"
+            android:scaleType="fitCenter"
+            android:src="@drawable/ic_saved_header"
+            android:importantForAccessibility="no" />
+
+    </LinearLayout>
+
+    <!-- COLORED COLLECTION TABS -->
+
+    <LinearLayout
+        android:id="@+id/collectionTabs"
+        android:layout_width="match_parent"
+        android:layout_height="84dp"
+        android:layout_marginTop="20dp"
+        android:orientation="horizontal"
+        android:gravity="center">
+
+        <!-- DRAFTS -->
+
+        <androidx.appcompat.widget.AppCompatButton
+            android:id="@+id/draftsButton"
+            android:layout_width="0dp"
+            android:layout_height="match_parent"
+            android:layout_weight="1"
+            android:layout_marginEnd="3dp"
+            android:minWidth="0dp"
+            android:minHeight="0dp"
+            android:paddingStart="2dp"
+            android:paddingEnd="2dp"
+            android:paddingTop="8dp"
+            android:paddingBottom="8dp"
+            android:gravity="center"
+            android:drawablePadding="6dp"
+            android:text="Drafts"
+            android:textAllCaps="false"
+            android:textSize="12sp"
+            android:textColor="#943D46"
+            android:backgroundTint="#EBDCDD"
+            android:stateListAnimator="@null" />
+
+        <!-- RECEIVED -->
+
+        <androidx.appcompat.widget.AppCompatButton
+            android:id="@+id/inboxButton"
+            android:layout_width="0dp"
+            android:layout_height="match_parent"
+            android:layout_weight="1"
+            android:layout_marginStart="3dp"
+            android:layout_marginEnd="3dp"
+            android:minWidth="0dp"
+            android:minHeight="0dp"
+            android:paddingStart="2dp"
+            android:paddingEnd="2dp"
+            android:paddingTop="8dp"
+            android:paddingBottom="8dp"
+            android:gravity="center"
+            android:drawablePadding="6dp"
+            android:text="Received"
+            android:textAllCaps="false"
+            android:textSize="12sp"
+            android:textColor="#795548"
+            android:backgroundTint="#F7F2EB"
+            android:stateListAnimator="@null" />
+
+        <!-- SENT -->
+
+        <androidx.appcompat.widget.AppCompatButton
+            android:id="@+id/sentButton"
+            android:layout_width="0dp"
+            android:layout_height="match_parent"
+            android:layout_weight="1"
+            android:layout_marginStart="3dp"
+            android:layout_marginEnd="3dp"
+            android:minWidth="0dp"
+            android:minHeight="0dp"
+            android:paddingStart="2dp"
+            android:paddingEnd="2dp"
+            android:paddingTop="8dp"
+            android:paddingBottom="8dp"
+            android:gravity="center"
+            android:drawablePadding="6dp"
+            android:text="Sent"
+            android:textAllCaps="false"
+            android:textSize="12sp"
+            android:textColor="#795548"
+            android:backgroundTint="#F7F2EB"
+            android:stateListAnimator="@null" />
+
+        <!-- FAVORITES -->
+
+        <androidx.appcompat.widget.AppCompatButton
+            android:id="@+id/favoritesButton"
+            android:layout_width="0dp"
+            android:layout_height="match_parent"
+            android:layout_weight="1"
+            android:layout_marginStart="3dp"
+            android:minWidth="0dp"
+            android:minHeight="0dp"
+            android:paddingStart="2dp"
+            android:paddingEnd="2dp"
+            android:paddingTop="8dp"
+            android:paddingBottom="8dp"
+            android:gravity="center"
+            android:drawablePadding="6dp"
+            android:text="Favorites"
+            android:textAllCaps="false"
+            android:textSize="12sp"
+            android:textColor="#795548"
+            android:backgroundTint="#F7F2EB"
+            android:stateListAnimator="@null" />
+
+    </LinearLayout>
+
+    <!-- SUBTLE SECTION DIVIDER -->
+
+    <View
+        android:layout_width="match_parent"
+        android:layout_height="1dp"
+        android:layout_marginTop="16dp"
+        android:background="#DFD1C5"
+        android:importantForAccessibility="no" />
+
+    <!-- SELECTED COLLECTION HEADING -->
+
+    <LinearLayout
+        android:id="@+id/collectionHeader"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="16dp"
+        android:orientation="horizontal"
+        android:gravity="center_vertical">
+
+        <LinearLayout
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:orientation="vertical">
+
+            <TextView
+                android:id="@+id/sectionTitle"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:fontFamily="serif"
+                android:includeFontPadding="false"
+                android:text="Your drafts"
+                android:textSize="22sp"
+                android:textColor="#382B25" />
+
+            <TextView
+                android:id="@+id/sectionLetterCount"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="5dp"
+                android:textColor="#927B6C"
+                android:textSize="12sp"
+                android:visibility="gone"
+                tools:text="0 letters"
+                tools:visibility="visible" />
+
+        </LinearLayout>
+
+        <!-- DELETE DRAFTS -->
+
+        <ImageButton
+            android:id="@+id/deleteDraftsButton"
+            android:layout_width="48dp"
+            android:layout_height="48dp"
+            android:padding="8dp"
+            android:background="?attr/selectableItemBackgroundBorderless"
+            android:src="@drawable/ic_delete"
+            app:tint="@null"
+            android:scaleType="fitCenter"
+            android:contentDescription="Select drafts to delete" />
+
+        <!-- CANCEL SELECTION -->
+
+        <androidx.appcompat.widget.AppCompatButton
+            android:id="@+id/cancelSelectionButton"
+            android:layout_width="wrap_content"
+            android:layout_height="48dp"
+            android:paddingStart="16dp"
+            android:paddingEnd="16dp"
+            android:background="@drawable/bg_incoming_decline"
+            android:backgroundTint="@null"
+            android:stateListAnimator="@null"
+            android:text="Cancel"
+            android:textAllCaps="false"
+            android:textSize="12sp"
+            android:textColor="#943D46"
+            android:visibility="gone" />
+
+    </LinearLayout>
+
+    <!-- SCROLLABLE SAVED LETTER GALLERY -->
+
+    <ScrollView
+        android:id="@+id/savedLettersScrollView"
+        android:layout_width="match_parent"
+        android:layout_height="0dp"
+        android:layout_weight="1"
+        android:layout_marginTop="16dp"
+        android:fillViewport="true"
+        android:clipToPadding="false"
+        android:scrollbars="none"
+        android:overScrollMode="never">
+
+        <LinearLayout
+            android:id="@+id/lettersContainer"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="vertical"
+            android:paddingBottom="12dp">
+
+            <!-- TEMPORARY EMPTY STATE -->
+
+            <TextView
+                android:id="@+id/emptyStateText"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:gravity="center"
+                android:padding="32dp"
+                android:fontFamily="serif"
+                android:text="A blank page awaits."
+                android:textColor="#927B6C"
+                android:textSize="16sp" />
+
+        </LinearLayout>
+
+    </ScrollView>
+
+    <!-- BULK DELETION CONTROLS -->
+
+    <LinearLayout
+        android:id="@+id/deleteActionsContainer"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="8dp"
+        android:orientation="vertical"
+        android:visibility="gone">
+
+        <View
+            android:layout_width="match_parent"
+            android:layout_height="1dp"
+            android:layout_marginBottom="8dp"
+            android:background="#DFD1C5"
+            android:importantForAccessibility="no" />
+
+        <CheckBox
+            android:id="@+id/selectAllDraftsCheckBox"
+            android:layout_width="wrap_content"
+            android:layout_height="48dp"
+            android:text="Select all drafts"
+            android:textSize="13sp"
+            android:textColor="#382B25"
+            android:buttonTint="#943D46" />
+
+        <androidx.appcompat.widget.AppCompatButton
+            android:id="@+id/confirmDeleteDraftsButton"
+            android:layout_width="match_parent"
+            android:layout_height="48dp"
+            android:layout_marginTop="4dp"
+            android:background="@drawable/bg_incoming_accept"
+            android:backgroundTint="@null"
+            android:stateListAnimator="@null"
+            android:text="Delete (0)"
+            android:textAllCaps="false"
+            android:textColor="#FFF7EF"
+            android:textSize="14sp"
+            android:textStyle="bold"
+            android:enabled="false" />
+
+    </LinearLayout>
+
+</LinearLayout>

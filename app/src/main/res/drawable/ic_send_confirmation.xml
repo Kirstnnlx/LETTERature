@@ -1,0 +1,114 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="190dp"
+    android:height="112dp"
+    android:viewportWidth="240"
+    android:viewportHeight="140">
+
+    <!-- Warm circular backdrop -->
+
+    <path
+        android:pathData="M120,11 A59,59 0,1 1,120 129 A59,59 0,1 1,120 11 Z"
+        android:fillColor="#F3E9DE" />
+
+    <!-- Decorative flight trail -->
+
+    <path
+        android:pathData="M14,96 Q12,93 11,90 M9,85 Q8,82 8,79 M9,74 Q10,71 12,68 M15,63 Q17,60 20,57 M24,53 Q27,50 30,48 M35,44 L40,41 M188,91 L194,90 M200,88 L205,85 M210,82 L214,78 M218,73 L221,68 M223,62 L224,57 M224,51 L223,46 M222,40 L221,35"
+        android:fillColor="#00000000"
+        android:strokeColor="#C6A267"
+        android:strokeWidth="1.3"
+        android:strokeLineCap="round" />
+
+    <!-- Tilted vintage envelope -->
+
+    <group
+        android:rotation="-9"
+        android:pivotX="120"
+        android:pivotY="65">
+
+        <!-- Soft shadow -->
+
+        <path
+            android:pathData="M53,31 H194 Q199,31 199,36 V113 Q199,118 194,118 H53 Q48,118 48,113 V36 Q48,31 53,31 Z"
+            android:fillColor="#22B49A7A" />
+
+        <!-- Envelope base -->
+
+        <path
+            android:pathData="M48,26 H189 Q194,26 194,31 V108 Q194,113 189,113 H48 Q43,113 43,108 V31 Q43,26 48,26 Z"
+            android:fillColor="#DDC5A3"
+            android:strokeColor="#B49A7A"
+            android:strokeWidth="1.2" />
+
+        <!-- Lower parchment fold -->
+
+        <path
+            android:pathData="M44,112 L117,57 L193,112 Z"
+            android:fillColor="#F4E5CE"
+            android:strokeColor="#B49A7A"
+            android:strokeWidth="1"
+            android:strokeLineJoin="round" />
+
+        <!-- Upper envelope flap -->
+
+        <path
+            android:pathData="M44,28 L117,83 L193,28 Z"
+            android:fillColor="#FFF2DD"
+            android:strokeColor="#B49A7A"
+            android:strokeWidth="1"
+            android:strokeLineJoin="round" />
+
+        <!-- Outer crimson wax seal -->
+
+        <path
+            android:pathData="M117,61 A16,16 0,1 1,117 93 A16,16 0,1 1,117 61 Z"
+            android:fillColor="#943D46"
+            android:strokeColor="#78313B"
+            android:strokeWidth="1.4" />
+
+        <!-- Inner wax seal -->
+
+        <path
+            android:pathData="M117,65 A12,12 0,1 1,117 89 A12,12 0,1 1,117 65 Z"
+            android:fillColor="#AD515B"
+            android:strokeColor="#C77B82"
+            android:strokeWidth="1.2" />
+
+        <!-- Heart imprint -->
+
+        <path
+            android:pathData="M117,85 C113,81 107,77 108,72 C109,67 115,68 117,72 C121,66 128,69 126,75 C125,79 121,82 117,85 Z"
+            android:fillColor="#EBC7BD" />
+
+    </group>
+
+    <!-- Large golden sparkle -->
+
+    <path
+        android:pathData="M209,9 Q211,20 222,22 Q211,24 209,35 Q207,24 196,22 Q207,20 209,9 Z"
+        android:fillColor="#C6A267" />
+
+    <!-- Left sparkle -->
+
+    <path
+        android:pathData="M27,27 Q29,34 36,36 Q29,38 27,45 Q25,38 18,36 Q25,34 27,27 Z"
+        android:fillColor="#C6A267" />
+
+    <!-- Lower sparkle -->
+
+    <path
+        android:pathData="M205,101 Q207,107 213,109 Q207,111 205,117 Q203,111 197,109 Q203,107 205,101 Z"
+        android:fillColor="#C6A267" />
+
+    <!-- Small decorative dots -->
+
+    <path
+        android:pathData="M181,9 A2,2 0,1 1,181 13 A2,2 0,1 1,181 9 Z"
+        android:fillColor="#C6A267" />
+
+    <path
+        android:pathData="M20,110 A2,2 0,1 1,20 114 A2,2 0,1 1,20 110 Z"
+        android:fillColor="#C6A267" />
+
+</vector>

@@ -1,0 +1,184 @@
+<?xml version="1.0" encoding="utf-8"?>
+<ScrollView
+    xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools"
+    android:id="@+id/main"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="#F7F2EB"
+    android:fillViewport="true"
+    android:overScrollMode="never"
+    android:scrollbars="none"
+    tools:context=".LetterSendingActivity">
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:gravity="center_horizontal"
+        android:orientation="vertical"
+        android:padding="24dp">
+
+        <!-- BRAND -->
+
+        <TextView
+            android:id="@+id/sendingBrand"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="16dp"
+            android:fontFamily="serif"
+            android:letterSpacing="0.18"
+            android:text="LETTERature"
+            android:textColor="#795548"
+            android:textSize="13sp" />
+
+        <Space
+            android:layout_width="match_parent"
+            android:layout_height="24dp"
+            android:layout_weight="1" />
+
+        <!-- MAIN HEADING -->
+
+        <TextView
+            android:id="@+id/sendingTitle"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:fontFamily="serif"
+            android:gravity="center"
+            android:text="Off it goes!"
+            android:textColor="#382B25"
+            android:textSize="34sp"
+            android:textStyle="bold" />
+
+        <TextView
+            android:id="@+id/sendingSubtitle"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="10dp"
+            android:gravity="center"
+            android:text="A little piece of you, on its way."
+            android:textColor="#927B6C"
+            android:textSize="13sp" />
+
+        <!-- ORIGINAL ANIMATED ENVELOPE -->
+
+        <FrameLayout
+            android:id="@+id/envelopeAnimationContainer"
+            android:layout_width="match_parent"
+            android:layout_height="260dp"
+            android:layout_marginTop="16dp"
+            android:layout_marginBottom="16dp"
+            android:clipChildren="false"
+            android:clipToPadding="false">
+
+            <TextView
+                android:id="@+id/envelopePlaceholder"
+                android:layout_width="match_parent"
+                android:layout_height="match_parent"
+                android:gravity="center"
+                android:visibility="gone" />
+
+        </FrameLayout>
+
+        <!-- CENTERED TRANSFER INFORMATION -->
+
+        <TextView
+            android:id="@+id/transferTitle"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:fontFamily="serif"
+            android:gravity="center"
+            android:text="Sending your note..."
+            android:textColor="#382B25"
+            android:textSize="25sp"
+            android:textStyle="bold" />
+
+        <TextView
+            android:id="@+id/sendingRecipientName"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="10dp"
+            android:gravity="center"
+            android:text="Preparing recipient..."
+            android:textColor="#795548"
+            android:textSize="14sp" />
+
+        <!-- PROGRESS INDICATOR -->
+
+        <ProgressBar
+            android:id="@+id/transferProgressBar"
+            style="?android:attr/progressBarStyleHorizontal"
+            android:layout_width="match_parent"
+            android:layout_height="6dp"
+            android:layout_marginStart="24dp"
+            android:layout_marginTop="28dp"
+            android:layout_marginEnd="24dp"
+            android:indeterminate="true"
+            android:indeterminateTint="#943D46"
+            android:max="100"
+            android:progressBackgroundTint="#DFD1C5"
+            android:progressTint="#943D46" />
+
+        <TextView
+            android:id="@+id/transferStatusText"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="14dp"
+            android:gravity="center"
+            android:text="Your letter is on its way."
+            android:textColor="#927B6C"
+            android:textSize="12sp" />
+
+        <!-- RETRY BUTTON -->
+
+        <androidx.appcompat.widget.AppCompatButton
+            android:id="@+id/retrySendingButton"
+            android:layout_width="match_parent"
+            android:layout_height="50dp"
+            android:layout_marginStart="16dp"
+            android:layout_marginTop="24dp"
+            android:layout_marginEnd="16dp"
+            android:background="@drawable/bg_incoming_accept"
+            android:backgroundTint="@null"
+            android:stateListAnimator="@null"
+            android:text="Try again"
+            android:textAllCaps="false"
+            android:textColor="#FFF7EF"
+            android:textSize="14sp"
+            android:textStyle="bold"
+            android:visibility="gone" />
+
+        <!-- DONE / GO BACK BUTTON -->
+
+        <androidx.appcompat.widget.AppCompatButton
+            android:id="@+id/returnFromSendingButton"
+            android:layout_width="match_parent"
+            android:layout_height="50dp"
+            android:layout_marginStart="16dp"
+            android:layout_marginTop="24dp"
+            android:layout_marginEnd="16dp"
+            android:background="@drawable/bg_incoming_accept"
+            android:backgroundTint="@null"
+            android:stateListAnimator="@null"
+            android:text="Done"
+            android:textAllCaps="false"
+            android:textColor="#FFF7EF"
+            android:textSize="14sp"
+            android:textStyle="bold"
+            android:visibility="gone" />
+
+        <Space
+            android:layout_width="match_parent"
+            android:layout_height="24dp"
+            android:layout_weight="1" />
+
+        <!-- HIDDEN FOOTER FOR KOTLIN COMPATIBILITY -->
+
+        <TextView
+            android:id="@+id/sendingFooter"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:visibility="gone" />
+
+    </LinearLayout>
+
+</ScrollView>
