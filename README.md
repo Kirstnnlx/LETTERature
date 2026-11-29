@@ -2,7 +2,7 @@
 
 <img src="docs/images/letterature-logo.png" alt="LETTERature" width="780" />
 
-*— some words deserve more than a chat bubble —*
+*- some words deserve more than a chat bubble -*
 
 <p>
 <img src="https://img.shields.io/badge/Platform-Android-8B6B61?style=for-the-badge&logo=android&logoColor=white" alt="Android" />
@@ -120,7 +120,7 @@ LETTERature aims to make digital communication more expressive while demonstrati
 <td align="center" width="25%">
 <img src="https://img.icons8.com/fluency/96/github.png" alt="Git + GitHub" width="60"/>
 <br><b>Git + GitHub</b>
-<br><sub>Version control and collaboration</sub>
+<br><sub>Version control</sub>
 </td>
 
 </tr>
@@ -155,7 +155,13 @@ LETTERature aims to make digital communication more expressive while demonstrati
 
 ### Installation & Running
 
-1. Clone the repository using its GitHub clone URL and open it in Android Studio.
+1. Clone the LETTERature repository:
+
+   ```bash
+   git clone https://github.com/Kirstnnlx/LETTERature.git
+   ```
+   
+   Open the cloned `LETTERature` folder in Android Studio.
 2. Check out `team-dev` and allow Gradle to synchronize.
 3. Connect an Android device and run the `app` configuration. Repeat for the second device using the same version of the app.
 4. Grant the required Bluetooth permissions, discover and connect the devices, then compose and send a letter.
