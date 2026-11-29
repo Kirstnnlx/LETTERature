@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="utf-8"?>
+<selector xmlns:android="http://schemas.android.com/apk/res/android">
+
+    <!-- Pressed state -->
+
+    <item android:state_pressed="true">
+        <shape android:shape="rectangle">
+
+            <solid android:color="#78313A" />
+
+            <corners android:radius="40dp" />
+
+        </shape>
+    </item>
+
+    <!-- Normal state -->
+
+    <item>
+        <shape android:shape="rectangle">
+
+            <solid android:color="#943D46" />
+
+            <corners android:radius="40dp" />
+
+        </shape>
+    </item>
+
+</selector>

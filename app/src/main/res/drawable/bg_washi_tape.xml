@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="30dp"
+    android:viewportWidth="108"
+    android:viewportHeight="30">
+
+    <group>
+
+        <clip-path
+            android:pathData="M0,0 H108 V30 H0 Z" />
+
+        <!-- Cream tape base -->
+
+        <path
+            android:fillColor="#E9DCC9"
+            android:pathData="M0,0 H108 V30 H0 Z" />
+
+        <!-- Warm beige diagonal stripes -->
+
+        <path
+            android:fillColor="#D3BDA3"
+            android:pathData="
+                M0,0 H12 L-18,30 H-30 Z
+                M24,0 H36 L6,30 H-6 Z
+                M48,0 H60 L30,30 H18 Z
+                M72,0 H84 L54,30 H42 Z
+                M96,0 H108 L78,30 H66 Z
+                M120,0 H132 L102,30 H90 Z" />
+
+    </group>
+
+</vector>
