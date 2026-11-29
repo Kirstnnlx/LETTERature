@@ -18,6 +18,9 @@ import com.example.letterature.model.TransferState
 import com.example.letterature.model.TransferStatus
 import com.example.letterature.ui.EnvelopeAnimationView
 import kotlinx.coroutines.launch
+import android.graphics.Color
+import android.content.res.ColorStateList
+import androidx.core.view.WindowInsetsControllerCompat
 
 class LetterSendingActivity : AppCompatActivity() {
 
@@ -53,6 +56,15 @@ class LetterSendingActivity : AppCompatActivity() {
 
         initializeViews()
         setupWindowInsets()
+
+        WindowInsetsControllerCompat(
+            window,
+            window.decorView
+        ).apply {
+            isAppearanceLightStatusBars = true
+            isAppearanceLightNavigationBars = true
+        }
+
         setupEnvelopeAnimation()
         setupListeners()
         setupInitialState()
@@ -243,19 +255,23 @@ class LetterSendingActivity : AppCompatActivity() {
         sendingTitle.text = "Off it goes!"
 
         sendingSubtitle.text =
-            "A little piece of you, on its way."
+            "Your letter is on its way."
 
         transferTitle.text =
-            "Sending your note..."
+            "Sending letter..."
 
         transferStatusText.text =
-            "Your letter is on its way."
+            "Please keep both devices connected."
 
         transferProgressBar.visibility = View.VISIBLE
         transferProgressBar.isIndeterminate = true
 
-        sendingFooter.text =
-            "Keep both devices connected via Bluetooth."
+        transferProgressBar.indeterminateTintList =
+            ColorStateList.valueOf(
+                Color.parseColor("#943D46")
+            )
+
+        sendingFooter.visibility = View.GONE
 
         retrySendingButton.visibility = View.GONE
         returnFromSendingButton.visibility = View.GONE
@@ -268,7 +284,7 @@ class LetterSendingActivity : AppCompatActivity() {
         sendingTitle.text = "Made it!"
 
         sendingSubtitle.text =
-            "A little piece of you has arrived."
+            "Your letter has safely arrived."
 
         transferTitle.text =
             "Letter delivered!"
@@ -278,10 +294,15 @@ class LetterSendingActivity : AppCompatActivity() {
 
         transferProgressBar.visibility = View.VISIBLE
         transferProgressBar.isIndeterminate = false
+
+        transferProgressBar.progressTintList =
+            ColorStateList.valueOf(
+                Color.parseColor("#758D65")
+            )
+
         transferProgressBar.progress = 100
 
-        sendingFooter.text =
-            "Sent with a little love."
+        sendingFooter.visibility = View.GONE
 
         retrySendingButton.visibility = View.GONE
 
@@ -307,8 +328,7 @@ class LetterSendingActivity : AppCompatActivity() {
         transferProgressBar.progress = 0
         transferProgressBar.visibility = View.GONE
 
-        sendingFooter.text =
-            "Check your Bluetooth connection and try again."
+        sendingFooter.visibility = View.GONE
 
         retrySendingButton.visibility = View.GONE
 
