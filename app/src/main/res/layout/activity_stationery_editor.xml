@@ -1,29 +1,39 @@
 <?xml version="1.0" encoding="utf-8"?>
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
     android:id="@+id/main"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
     android:orientation="vertical"
-    android:background="#FAF9F7"
+    android:background="#F7F2EB"
     android:focusableInTouchMode="true">
 
     <!-- Top navigation -->
     <LinearLayout
         android:id="@+id/editorTopBar"
         android:layout_width="match_parent"
-        android:layout_height="56dp"
+        android:layout_height="64dp"
         android:orientation="horizontal"
         android:gravity="center_vertical"
-        android:paddingHorizontal="8dp">
+        android:paddingHorizontal="12dp">
 
-        <Button
+        <androidx.appcompat.widget.AppCompatButton
             android:id="@+id/backButton"
-            android:layout_width="wrap_content"
-            android:layout_height="48dp"
+            android:layout_width="84dp"
+            android:layout_height="44dp"
             android:text="Back"
+            android:textSize="13sp"
             android:textAllCaps="false"
-            android:textColor="#382B25"
-            android:backgroundTint="#F0EBE5" />
+            android:textStyle="bold"
+            android:textColor="#943D46"
+            android:background="@drawable/bg_incoming_decline"
+            android:backgroundTint="@null"
+            app:backgroundTint="@null"
+            android:stateListAnimator="@null"
+            android:minWidth="0dp"
+            android:minHeight="0dp"
+            android:padding="0dp"
+            android:gravity="center" />
 
         <Space
             android:layout_width="0dp"
@@ -32,10 +42,11 @@
 
         <ImageButton
             android:id="@+id/undoButton"
-            android:layout_width="48dp"
+            android:layout_width="44dp"
             android:layout_height="48dp"
             android:background="?attr/selectableItemBackgroundBorderless"
             android:src="@drawable/ic_undo"
+            app:tint="#795548"
             android:scaleType="center"
             android:contentDescription="Undo"
             android:enabled="false"
@@ -43,10 +54,11 @@
 
         <ImageButton
             android:id="@+id/redoButton"
-            android:layout_width="48dp"
+            android:layout_width="44dp"
             android:layout_height="48dp"
             android:background="?attr/selectableItemBackgroundBorderless"
             android:src="@drawable/ic_redo"
+            app:tint="#795548"
             android:scaleType="center"
             android:contentDescription="Redo"
             android:enabled="false"
@@ -57,14 +69,23 @@
             android:layout_height="1dp"
             android:layout_weight="1" />
 
-        <Button
+        <androidx.appcompat.widget.AppCompatButton
             android:id="@+id/editorSendButton"
-            android:layout_width="wrap_content"
-            android:layout_height="48dp"
+            android:layout_width="84dp"
+            android:layout_height="44dp"
             android:text="Send"
+            android:textSize="13sp"
+            android:textStyle="bold"
             android:textAllCaps="false"
-            android:backgroundTint="#8B4148"
-            android:textColor="#FFFFFF"
+            android:textColor="#FFF7EF"
+            android:background="@drawable/bg_incoming_accept"
+            android:backgroundTint="@null"
+            app:backgroundTint="@null"
+            android:stateListAnimator="@null"
+            android:minWidth="0dp"
+            android:minHeight="0dp"
+            android:padding="0dp"
+            android:gravity="center"
             android:enabled="false" />
 
     </LinearLayout>
@@ -72,6 +93,8 @@
     <!-- Main editor workspace -->
     <FrameLayout
         android:id="@+id/editorWorkspace"
+        android:clipChildren="false"
+        android:clipToPadding="false"
         android:layout_width="match_parent"
         android:layout_height="0dp"
         android:layout_weight="1"
@@ -189,6 +212,19 @@
 
         </LinearLayout>
 
+        <!-- Editing controls only: outside the clipped stationery -->
+        <FrameLayout
+            android:id="@+id/stickerSelectionOverlay"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:layout_gravity="top|left"
+            android:layout_margin="-16dp"
+            android:clipChildren="false"
+            android:clipToPadding="false"
+            android:clickable="false"
+            android:focusable="false"
+            android:elevation="8dp" />
+
     </FrameLayout>
 
     <!-- Collapsible customization panel -->
@@ -197,7 +233,7 @@
         android:layout_width="match_parent"
         android:layout_height="260dp"
         android:orientation="vertical"
-        android:background="#EAE3DA"
+        android:background="@drawable/bg_editor_panel"
         android:visibility="gone">
 
         <!-- Draggable panel handle -->
@@ -211,10 +247,10 @@
 
             <View
                 android:id="@+id/handleIndicator"
-                android:layout_width="40dp"
-                android:layout_height="5dp"
+                android:layout_width="36dp"
+                android:layout_height="4dp"
                 android:layout_gravity="center"
-                android:background="#AD9D90" />
+                android:background="#C8B6A6" />
 
         </FrameLayout>
 
@@ -223,28 +259,30 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:paddingHorizontal="16dp"
-            android:paddingBottom="8dp"
+            android:paddingBottom="12dp"
+            android:fontFamily="serif"
+            android:includeFontPadding="false"
             android:text="Choose a Template"
-            android:textColor="#795548"
-            android:textSize="16sp"
+            android:textColor="#382B25"
+            android:textSize="22sp"
             android:textStyle="bold" />
 
-        <!-- Vertically scrollable customization content -->
+        <!-- Scrollable customization content -->
         <ScrollView
             android:id="@+id/toolPanelScrollView"
             android:layout_width="match_parent"
             android:layout_height="0dp"
             android:layout_weight="1"
             android:fillViewport="false"
-            android:scrollbars="vertical">
+            android:scrollbars="none">
 
             <LinearLayout
                 android:id="@+id/toolPanelContent"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:orientation="vertical"
-                android:paddingHorizontal="12dp"
-                android:paddingBottom="12dp" />
+                android:paddingHorizontal="14dp"
+                android:paddingBottom="14dp" />
 
         </ScrollView>
 
@@ -263,10 +301,10 @@
         android:layout_height="76dp"
         android:orientation="horizontal"
         android:gravity="center_vertical"
-        android:paddingHorizontal="6dp"
+        android:paddingHorizontal="10dp"
         android:paddingTop="6dp"
         android:paddingBottom="6dp"
-        android:background="#FFFFFF">
+        android:background="#FFFCF7">
 
         <!-- Template tab -->
         <Button

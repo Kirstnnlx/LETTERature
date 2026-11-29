@@ -34,11 +34,20 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.util.UUID
 import androidx.activity.result.contract.ActivityResultContracts
+import com.example.letterature.bluetooth.BluetoothConnectionManager
+import com.example.letterature.model.LetterSerializer
+
 
 class StationeryEditorActivity : AppCompatActivity() {
 
     companion object {
         const val EXTRA_DRAFT_ID = "extra_draft_id"
+
+        const val EXTRA_REPLY_RECIPIENT_NAME =
+            "extra_reply_recipient_name"
+
+        const val EXTRA_REPLY_RECIPIENT_ADDRESS =
+            "extra_reply_recipient_address"
     }
 
     private lateinit var rootLayout: LinearLayout
@@ -46,6 +55,10 @@ class StationeryEditorActivity : AppCompatActivity() {
     private lateinit var stationeryCanvas: FrameLayout
     private lateinit var templateBackground: ImageView
     private lateinit var paperColorLayer: View
+    private lateinit var stickerLayer: FrameLayout
+    private lateinit var stickerSelectionOverlay: FrameLayout
+    private var stickerSelectionOutline: View? = null
+    private var selectionCorners: FloatArray? = null
     private lateinit var editorMessageInput: EditText
 
     private lateinit var customizationPanel: LinearLayout
@@ -78,6 +91,9 @@ class StationeryEditorActivity : AppCompatActivity() {
     private val paperWhite = Color.parseColor("#FAF9F7")
     private val panelColor = Color.parseColor("#EAE3DA")
     private val mutedBrown = Color.parseColor("#AD9D90")
+
+    private val referenceCanvasSize = 280
+    private val referenceTextMargin = 24
 
     private val minimumFontSize = 10
     private val maximumFontSize = 48
@@ -112,6 +128,8 @@ class StationeryEditorActivity : AppCompatActivity() {
     private val colorSwatches =
         mutableMapOf<Int, TextView>()
 
+    private var colorHexLabel: TextView? = null
+
     private data class TemplateCategory(
         val name: String,
         val templates: List<String>
@@ -119,6 +137,28 @@ class StationeryEditorActivity : AppCompatActivity() {
 
     private var templateCategories =
         emptyList<TemplateCategory>()
+
+    private var stickerFiles = emptyList<String>()
+    private var selectedSticker: ImageView? = null
+
+    private data class StickerGeometry(
+        var centerX: Float = 0.5f,
+        var centerY: Float = 0.5f,
+        var size: Float = 0.25f,
+        var rotation: Float = 0f
+    )
+
+    private val stickerGeometry = linkedMapOf<ImageView, StickerGeometry>()
+
+    private var stickerDeleteHandle: ImageView? = null
+    private var stickerRotateHandle: ImageView? = null
+    private var stickerResizeHandle: ImageView? = null
+
+    private enum class StickerHandleType {
+        DELETE,
+        ROTATE,
+        RESIZE
+    }
 
     private val templateCards =
         mutableMapOf<String, FrameLayout>()
@@ -155,6 +195,10 @@ class StationeryEditorActivity : AppCompatActivity() {
     private var draftCreatedAt: Long = System.currentTimeMillis()
     private var isSavingDraft = false
 
+    // Reply management
+    private var replyRecipientName: String? = null
+    private var replyRecipientAddress: String? = null
+
     private val bluetoothRadarLauncher =
         registerForActivityResult(
             ActivityResultContracts.StartActivityForResult()
@@ -177,10 +221,41 @@ class StationeryEditorActivity : AppCompatActivity() {
                     !recipientAddress.isNullOrBlank()
                 ) {
 
-                    openLetterPreview(
-                        recipientName,
-                        recipientAddress
-                    )
+
+                    val intendedAddress = replyRecipientAddress
+
+// Prevent replies from being accidentally
+// addressed to another Bluetooth device.
+
+                    if (
+                        !intendedAddress.isNullOrBlank() &&
+                        !intendedAddress.equals(
+                            recipientAddress,
+                            ignoreCase = true
+                        )
+                    ) {
+
+                        Toast.makeText(
+                            this,
+                            "Please reconnect to the original sender.",
+                            Toast.LENGTH_LONG
+                        ).show()
+
+                    } else {
+
+                        val displayName =
+                            if (!intendedAddress.isNullOrBlank()) {
+                                replyRecipientName ?: recipientName
+                            } else {
+                                recipientName
+                            }
+
+                        openLetterPreview(
+                            displayName,
+                            recipientAddress
+                        )
+                    }
+
 
                 } else {
 
@@ -260,6 +335,14 @@ class StationeryEditorActivity : AppCompatActivity() {
         enableEdgeToEdge()
         setContentView(R.layout.activity_stationery_editor)
 
+        androidx.core.view.WindowInsetsControllerCompat(
+            window,
+            window.decorView
+        ).apply {
+            isAppearanceLightStatusBars = true
+            isAppearanceLightNavigationBars = true
+        }
+
         initializeViews()
         setupWindowInsets()
         setupCanvas()
@@ -268,6 +351,7 @@ class StationeryEditorActivity : AppCompatActivity() {
         setupPanelHandle()
 
         loadTemplateCategories()
+        loadStickerFiles()
         loadCustomFonts()
         applyPaperAppearance()
 
@@ -283,6 +367,16 @@ class StationeryEditorActivity : AppCompatActivity() {
         initializeEditorHistory()
         setupTextHistory()
 
+        // Read recipient information when composing a reply.
+
+        replyRecipientName = intent.getStringExtra(
+            EXTRA_REPLY_RECIPIENT_NAME
+        )?.takeIf { it.isNotBlank() }
+
+        replyRecipientAddress = intent.getStringExtra(
+            EXTRA_REPLY_RECIPIENT_ADDRESS
+        )?.takeIf { it.isNotBlank() }
+
         val draftId = intent.getStringExtra(EXTRA_DRAFT_ID)
 
         if (!draftId.isNullOrBlank()) {
@@ -291,6 +385,7 @@ class StationeryEditorActivity : AppCompatActivity() {
     }
 
     private fun captureEditorState(): EditorState {
+
         return EditorState(
             message = editorMessageInput.text.toString(),
             template = selectedTemplate,
@@ -303,7 +398,18 @@ class StationeryEditorActivity : AppCompatActivity() {
             bold = boldText,
             italic = italicText,
             underline = underlineText,
-            alignment = textAlignmentIndex
+            alignment = textAlignmentIndex,
+
+            stickers = stickerGeometry.map { (sticker, geometry) ->
+
+                StickerState(
+                    filename = sticker.tag as String,
+                    centerX = geometry.centerX,
+                    centerY = geometry.centerY,
+                    size = geometry.size,
+                    rotation = geometry.rotation
+                )
+            }
         )
     }
 
@@ -369,7 +475,11 @@ class StationeryEditorActivity : AppCompatActivity() {
 
                     underline = draft.underline,
 
-                    alignment = draft.alignment
+                    alignment = draft.alignment,
+
+                    stickers = LetterSerializer.stickersFromJson(
+                        org.json.JSONArray(draft.stickersJson)
+                    )
                 )
 
                 // Preserve the original draft identity.
@@ -460,7 +570,10 @@ class StationeryEditorActivity : AppCompatActivity() {
                     alignment = letter.alignment,
 
                     isDraft = true,
-                    isFavorite = false
+                    isFavorite = false,
+                    stickersJson = LetterSerializer
+                        .stickersToJson(letter.stickers)
+                        .toString()
                 )
 
                 withContext(Dispatchers.IO) {
@@ -495,6 +608,7 @@ class StationeryEditorActivity : AppCompatActivity() {
         }
     }
 
+
     private fun openBluetoothRadar() {
 
         if (isSavingDraft) return
@@ -516,6 +630,30 @@ class StationeryEditorActivity : AppCompatActivity() {
 
         closePanel()
 
+        val intendedName = replyRecipientName
+        val intendedAddress = replyRecipientAddress
+
+        // Reply directly if the original sender
+        // is still connected.
+
+        if (
+            !intendedName.isNullOrBlank() &&
+            !intendedAddress.isNullOrBlank() &&
+            BluetoothConnectionManager
+                .getInstance(applicationContext)
+                .getConnectedDeviceAddress() == intendedAddress
+        ) {
+
+            openLetterPreview(
+                recipientName = intendedName,
+                recipientAddress = intendedAddress
+            )
+
+            return
+        }
+
+        // Otherwise, open Bluetooth radar.
+
         val intent = Intent(
             this,
             BluetoothRadarActivity::class.java
@@ -523,6 +661,7 @@ class StationeryEditorActivity : AppCompatActivity() {
 
         bluetoothRadarLauncher.launch(intent)
     }
+
 
     private fun openLetterPreview(
         recipientName: String,
@@ -644,6 +783,53 @@ class StationeryEditorActivity : AppCompatActivity() {
         )
     }
 
+    private fun restoreStickers(stickers: List<StickerState>) {
+
+        selectSticker(null)
+
+        stickerLayer.removeAllViews()
+        stickerGeometry.clear()
+
+        stickers.forEach { state ->
+
+            val bitmap = loadStickerBitmap(
+                state.filename,
+                dp(320)
+            ) ?: return@forEach
+
+            val geometry = StickerGeometry(
+                centerX = state.centerX,
+                centerY = state.centerY,
+                size = state.size,
+                rotation = state.rotation
+            )
+
+            val sticker = ImageView(this).apply {
+
+                setImageBitmap(bitmap)
+
+                scaleType = ImageView.ScaleType.FIT_CENTER
+
+                layoutParams = FrameLayout.LayoutParams(
+                    1, 1,
+                    Gravity.TOP or Gravity.LEFT
+                )
+
+                tag = state.filename
+
+                contentDescription =
+                    "Sticker ${state.filename.substringBeforeLast(".")}"
+            }
+
+            stickerGeometry[sticker] = geometry
+
+            stickerLayer.addView(sticker)
+
+            applyStickerGeometry(sticker, geometry)
+
+            makeStickerDraggable(sticker)
+        }
+    }
 
     private fun restoreEditorState(state: EditorState) {
 
@@ -684,6 +870,7 @@ class StationeryEditorActivity : AppCompatActivity() {
             applyFontSize(state.fontSize)
             applyTextFormatting()
             applyPaperAppearance()
+            restoreStickers(state.stickers)
 
             updateTemplateSelection()
             updateFontCardSelection()
@@ -710,6 +897,8 @@ class StationeryEditorActivity : AppCompatActivity() {
         stationeryCanvas = findViewById(R.id.stationeryCanvas)
         templateBackground = findViewById(R.id.templateBackground)
         paperColorLayer = findViewById(R.id.paperColorLayer)
+        stickerLayer = findViewById(R.id.stickerLayer)
+        stickerSelectionOverlay = findViewById(R.id.stickerSelectionOverlay)
         editorMessageInput = findViewById(R.id.editorMessageInput)
 
         customizationPanel = findViewById(R.id.customizationPanel)
@@ -750,25 +939,105 @@ class StationeryEditorActivity : AppCompatActivity() {
         undoButton.isEnabled = false
         redoButton.isEnabled = false
         editorSendButton.isEnabled = true
+        styleEditorTopButtons()
 
         editorMessageInput.setTextColor(selectedTextColor)
 
         templateBackground.scaleType =
             ImageView.ScaleType.FIT_CENTER
 
-        customizationPanel.background =
-            GradientDrawable().apply {
-                setColor(panelColor)
-
-                cornerRadii = floatArrayOf(
-                    dp(16).toFloat(), dp(16).toFloat(),
-                    dp(16).toFloat(), dp(16).toFloat(),
-                    0f, 0f, 0f, 0f
-                )
-            }
+        customizationPanel.setBackgroundResource(
+            R.drawable.bg_editor_panel
+        )
 
         handleIndicator.background =
-            roundedBackground(mutedBrown, 4)
+            roundedBackground(
+                Color.parseColor("#C8B6A6"),
+                4
+            )
+    }
+
+    private fun styleEditorTopButtons() {
+
+        val burgundy = Color.parseColor("#943D46")
+        val ivory = Color.parseColor("#FFFCF7")
+
+        backButton.backgroundTintList = null
+        editorSendButton.backgroundTintList = null
+
+        backButton.background = roundedBackground(
+            ivory,
+            12,
+            Color.parseColor("#DFD1C5")
+        )
+
+        editorSendButton.background = roundedBackground(
+            burgundy,
+            12
+        )
+
+        backButton.setTextColor(burgundy)
+        editorSendButton.setTextColor(ivory)
+
+        setEditorButtonIcon(
+            backButton,
+            "Back",
+            R.drawable.ic_arrow_left,
+            burgundy
+        )
+
+        setEditorButtonIcon(
+            editorSendButton,
+            "Send",
+            R.drawable.ic_preview_send,
+            ivory
+        )
+    }
+
+    private fun setEditorButtonIcon(
+        button: Button,
+        label: String,
+        iconRes: Int,
+        color: Int
+    ) {
+
+        val icon = androidx.core.content.ContextCompat
+            .getDrawable(this, iconRes)
+            ?.mutate() ?: return
+
+        val iconSize = dp(16)
+        val gap = dp(6)
+
+        icon.setTint(color)
+        icon.setBounds(0, 0, iconSize, iconSize)
+
+        button.text = label
+        button.gravity = Gravity.CENTER_VERTICAL or Gravity.START
+        button.includeFontPadding = false
+        button.setSingleLine(true)
+
+        button.compoundDrawablePadding = gap
+
+        button.setCompoundDrawablesRelative(
+            icon, null, null, null
+        )
+
+        button.post {
+
+            val textWidth =
+                button.paint.measureText(label).roundToInt()
+
+            val contentWidth =
+                iconSize + gap + textWidth
+
+            val padding =
+                ((button.width - contentWidth) / 2)
+                    .coerceAtLeast(0)
+
+            button.setPaddingRelative(
+                padding, 0, padding, 0
+            )
+        }
     }
 
     // WINDOW INSETS
@@ -814,6 +1083,22 @@ class StationeryEditorActivity : AppCompatActivity() {
             resizeCanvas()
         }
 
+        // Reproject sticker geometry whenever the actual paper is laid out.
+        stickerLayer.addOnLayoutChangeListener { _, l, t, r, b, ol, ot, oright, ob ->
+            if (r - l != oright - ol || b - t != ob - ot) {
+                stickerGeometry.forEach { (sticker, geometry) ->
+                    applyStickerGeometry(sticker, geometry)
+                }
+            }
+        }
+
+        // The paper can move even when its size stays the same.
+        // Pre-draw runs after layout, so controls always use current coordinates.
+        editorWorkspace.viewTreeObserver.addOnPreDrawListener {
+            updateStickerHandles()
+            true
+        }
+
         editorWorkspace.addOnLayoutChangeListener {
                 _, left, top, right, bottom,
                 oldLeft, oldTop, oldRight, oldBottom ->
@@ -827,7 +1112,9 @@ class StationeryEditorActivity : AppCompatActivity() {
         }
     }
 
+
     private fun resizeCanvas() {
+
         val reservedWidth =
             if (
                 fontSizeSliderContainer.visibility ==
@@ -869,6 +1156,7 @@ class StationeryEditorActivity : AppCompatActivity() {
             params.gravity !=
             (Gravity.LEFT or Gravity.CENTER_VERTICAL)
         ) {
+
             params.width = size
             params.height = size
 
@@ -880,7 +1168,12 @@ class StationeryEditorActivity : AppCompatActivity() {
 
             stationeryCanvas.layoutParams = params
         }
+
+        // Preserve text proportions when the canvas resizes.
+
+        updateCanvasTextScale(size)
     }
+
 
     // INSTAGRAM-STYLE FONT SIZE SLIDER
 
@@ -899,16 +1192,72 @@ class StationeryEditorActivity : AppCompatActivity() {
         fontSizeSliderContainer.visibility = View.GONE
     }
 
+
+    private fun updateCanvasTextScale(
+        canvasSize: Int = stationeryCanvas.width
+    ) {
+
+        if (canvasSize <= 0) return
+
+        val referenceSize = dp(referenceCanvasSize)
+
+        val scale =
+            canvasSize.toFloat() / referenceSize.toFloat()
+
+        val baseTextSize = TypedValue.applyDimension(
+            TypedValue.COMPLEX_UNIT_SP,
+            selectedFontSize.toFloat(),
+            resources.displayMetrics
+        )
+
+        // Scale the text proportionally to the canvas.
+
+        editorMessageInput.setTextSize(
+            TypedValue.COMPLEX_UNIT_PX,
+            baseTextSize * scale
+        )
+
+        // Scale the message margins proportionally.
+
+        val scaledMargin =
+            (dp(referenceTextMargin) * scale).roundToInt()
+
+        val params =
+            editorMessageInput.layoutParams
+                    as FrameLayout.LayoutParams
+
+        if (
+            params.leftMargin != scaledMargin ||
+            params.topMargin != scaledMargin ||
+            params.rightMargin != scaledMargin ||
+            params.bottomMargin != scaledMargin
+        ) {
+
+            params.setMargins(
+                scaledMargin,
+                scaledMargin,
+                scaledMargin,
+                scaledMargin
+            )
+
+            editorMessageInput.layoutParams = params
+        }
+    }
+
+
+
     private fun applyFontSize(size: Int) {
+
         selectedFontSize = size.coerceIn(
             minimumFontSize,
             maximumFontSize
         )
 
-        editorMessageInput.setTextSize(
-            TypedValue.COMPLEX_UNIT_SP,
-            selectedFontSize.toFloat()
-        )
+        val canvasSize =
+            stationeryCanvas.width.takeIf { it > 0 }
+                ?: dp(referenceCanvasSize)
+
+        updateCanvasTextScale(canvasSize)
 
         fontSizeValue.text = selectedFontSize.toString()
 
@@ -917,6 +1266,7 @@ class StationeryEditorActivity : AppCompatActivity() {
 
         verticalFontSlider.invalidate()
     }
+
 
     private fun updateFontSliderVisibility() {
         fontSizeSliderContainer.visibility =
@@ -999,7 +1349,7 @@ class StationeryEditorActivity : AppCompatActivity() {
                 cx, thumbY, radius + dp(2), paint
             )
 
-            paint.color = brown
+            paint.color = Color.parseColor("#943D46")
 
             canvas.drawCircle(
                 cx, thumbY, radius, paint
@@ -1092,7 +1442,26 @@ class StationeryEditorActivity : AppCompatActivity() {
 
     private fun setupListeners() {
 
+        editorMessageInput.setOnTouchListener { _, event ->
+
+            if (event.actionMasked == MotionEvent.ACTION_DOWN) {
+                selectSticker(null)
+            }
+
+            false
+        }
+
+        stickerLayer.isClickable = false
+
+        stationeryCanvas.setOnClickListener {
+            selectSticker(null)
+        }
+        editorWorkspace.setOnClickListener {
+            selectSticker(null)
+        }
+
         editorSendButton.setOnClickListener {
+            selectSticker(null)
             openBluetoothRadar()
         }
 
@@ -1129,6 +1498,7 @@ class StationeryEditorActivity : AppCompatActivity() {
         }
 
         saveButton.setOnClickListener {
+            selectSticker(null)
             closePanel()
             saveDraft()
         }
@@ -1193,7 +1563,7 @@ class StationeryEditorActivity : AppCompatActivity() {
                 rootLayout.height -
                         rootLayout.paddingTop -
                         rootLayout.paddingBottom -
-                        dp(133)
+                        dp(141)
                 ).coerceAtLeast(1)
     }
 
@@ -1204,7 +1574,7 @@ class StationeryEditorActivity : AppCompatActivity() {
 
             EditorTool.COLOR -> dp(340)
 
-            EditorTool.TEXT -> dp(190)
+            EditorTool.TEXT -> dp(210)
 
             else -> dp(220)
         }
@@ -1374,10 +1744,7 @@ class StationeryEditorActivity : AppCompatActivity() {
 
             EditorTool.STICKERS -> {
                 panelTitle.text = "Choose Stickers"
-
-                showPanelPlaceholder(
-                    "Your sticker collection will appear here."
-                )
+                showStickerGallery()
             }
         }
 
@@ -1528,27 +1895,33 @@ class StationeryEditorActivity : AppCompatActivity() {
         fontOptions.forEach { font ->
 
             val fontCard = TextView(this).apply {
-                text = font.name
-                textSize = 18f
+
+                val sample = "Aa\n${font.name}"
+
+                val content = android.text.SpannableString(sample)
+
+                content.setSpan(
+                    android.text.style.RelativeSizeSpan(2.2f),
+                    0,
+                    2,
+                    android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE
+                )
+
+                text = content
+                textSize = 11f
                 typeface = font.face
 
                 gravity = Gravity.CENTER
                 includeFontPadding = true
-                setSingleLine(true)
+                maxLines = 2
 
-                minWidth = dp(88)
+                setPadding(dp(8), dp(4), dp(8), dp(4))
 
-                setPadding(
-                    dp(16), dp(4),
-                    dp(16), dp(4)
-                )
-
-                layoutParams =
-                    LinearLayout.LayoutParams(
-                        -2, dp(56)
-                    ).apply {
-                        marginEnd = dp(8)
-                    }
+                layoutParams = LinearLayout.LayoutParams(
+                    dp(88), dp(70)
+                ).apply {
+                    marginEnd = dp(8)
+                }
 
                 isClickable = true
                 isFocusable = true
@@ -1556,6 +1929,7 @@ class StationeryEditorActivity : AppCompatActivity() {
                 contentDescription = "${font.name} font"
 
                 setOnClickListener {
+
                     applySelectedFont(font)
                     updateFontCardSelection()
 
@@ -1654,6 +2028,12 @@ class StationeryEditorActivity : AppCompatActivity() {
     }
 
     private fun updateFontCardSelection() {
+
+        val burgundy = Color.parseColor("#943D46")
+        val rose = Color.parseColor("#EBDCDD")
+        val cream = Color.parseColor("#F7F2EB")
+        val border = Color.parseColor("#DFD1C5")
+
         fontCards.forEach { (id, card) ->
 
             val active = id == selectedFontId
@@ -1661,18 +2041,19 @@ class StationeryEditorActivity : AppCompatActivity() {
             card.isSelected = active
 
             card.setTextColor(
-                if (active) Color.WHITE else brown
+                if (active) burgundy else brown
             )
 
             card.background = RippleDrawable(
+
                 ColorStateList.valueOf(
-                    Color.parseColor("#22795548")
+                    Color.parseColor("#18943D46")
                 ),
 
                 roundedBackground(
-                    if (active) brown else paperWhite,
-                    14,
-                    if (active) brown else taupe
+                    if (active) rose else cream,
+                    12,
+                    if (active) burgundy else border
                 ),
 
                 null
@@ -1710,24 +2091,22 @@ class StationeryEditorActivity : AppCompatActivity() {
     private fun addTextFormattingToolbar() {
 
         val row = LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL
-            gravity = Gravity.CENTER
 
-            layoutParams =
-                LinearLayout.LayoutParams(
-                    -2, dp(52)
-                ).apply {
-                    gravity = Gravity.CENTER_HORIZONTAL
-                    topMargin = dp(8)
-                }
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+
+            layoutParams = LinearLayout.LayoutParams(
+                -1, dp(52)
+            ).apply {
+                topMargin = dp(8)
+            }
 
             background = roundedBackground(
-                paperWhite, 18
+                Color.parseColor("#F0E8DF"),
+                14
             )
 
-            setPadding(
-                dp(4), dp(4), dp(4), dp(4)
-            )
+            setPadding(dp(4), dp(4), dp(4), dp(4))
         }
 
         val descriptions = listOf(
@@ -1743,10 +2122,10 @@ class StationeryEditorActivity : AppCompatActivity() {
 
                 layoutParams =
                     LinearLayout.LayoutParams(
-                        dp(44), dp(44)
+                        0, dp(44), 1f
                     ).apply {
-                        marginStart = dp(3)
-                        marginEnd = dp(3)
+                        marginStart = dp(2)
+                        marginEnd = dp(2)
                     }
 
                 scaleType = ImageView.ScaleType.CENTER
@@ -1778,6 +2157,25 @@ class StationeryEditorActivity : AppCompatActivity() {
             }
 
             formattingButtons[index] = button
+
+            if (index == 3) {
+
+                val divider = View(this).apply {
+
+                    setBackgroundColor(
+                        Color.parseColor("#D8C8BE")
+                    )
+
+                    layoutParams = LinearLayout.LayoutParams(
+                        dp(1), dp(24)
+                    ).apply {
+                        marginStart = dp(4)
+                        marginEnd = dp(4)
+                    }
+                }
+
+                row.addView(divider)
+            }
 
             row.addView(button)
         }
@@ -1814,22 +2212,24 @@ class StationeryEditorActivity : AppCompatActivity() {
 
             button.background = RippleDrawable(
                 ColorStateList.valueOf(
-                    Color.parseColor("#22795548")
+                    Color.parseColor("#18943D46")
                 ),
+
                 roundedBackground(
                     if (active) {
-                        brown
+                        Color.parseColor("#FFFCF7")
                     } else {
                         Color.TRANSPARENT
                     },
-                    12
+                    10
                 ),
+
                 null
             )
 
             val iconColor = when {
-                !supported -> Color.GRAY
-                active -> Color.WHITE
+                !supported -> Color.parseColor("#AD9D90")
+                active -> Color.parseColor("#943D46")
                 else -> brown
             }
 
@@ -1992,6 +2392,600 @@ class StationeryEditorActivity : AppCompatActivity() {
             PixelFormat.TRANSLUCENT
     }
 
+    // STICKER COLLECTION
+
+    private fun loadStickerFiles() {
+
+        stickerFiles = try {
+
+            assets.list("stickers")
+                .orEmpty()
+                .filter {
+                    it.endsWith(".png", ignoreCase = true)
+                }
+                .sortedWith(
+                    compareBy<String> {
+                        it.substringBeforeLast(".")
+                            .toIntOrNull() ?: Int.MAX_VALUE
+                    }.thenBy { it }
+                )
+
+        } catch (e: Exception) {
+
+            android.util.Log.e(
+                "LETTERature",
+                "Unable to load stickers",
+                e
+            )
+
+            emptyList()
+        }
+    }
+
+    private fun loadStickerBitmap(
+        filename: String,
+        requestedSize: Int
+    ): Bitmap? {
+
+        return try {
+
+            val path = "stickers/$filename"
+
+            val options = BitmapFactory.Options().apply {
+                inJustDecodeBounds = true
+            }
+
+            assets.open(path).use {
+                BitmapFactory.decodeStream(it, null, options)
+            }
+
+            var sampleSize = 1
+
+            while (
+                options.outWidth / (sampleSize * 2) >= requestedSize &&
+                options.outHeight / (sampleSize * 2) >= requestedSize
+            ) {
+                sampleSize *= 2
+            }
+
+            options.inJustDecodeBounds = false
+            options.inSampleSize = sampleSize
+            options.inPreferredConfig = Bitmap.Config.ARGB_8888
+
+            assets.open(path).use {
+                BitmapFactory.decodeStream(it, null, options)
+            }
+
+        } catch (e: Exception) {
+            null
+        }
+    }
+
+    private fun showStickerGallery() {
+
+        if (stickerFiles.isEmpty()) {
+            showPanelPlaceholder("No stickers found.")
+            return
+        }
+
+        val columns = 4
+
+        stickerFiles.chunked(columns).forEach { stickers ->
+
+            val row = LinearLayout(this).apply {
+
+                orientation = LinearLayout.HORIZONTAL
+
+                layoutParams = LinearLayout.LayoutParams(
+                    -1, -2
+                ).apply {
+                    bottomMargin = dp(8)
+                }
+            }
+
+            repeat(columns) { index ->
+
+                val cell = FrameLayout(this).apply {
+
+                    layoutParams = LinearLayout.LayoutParams(
+                        0, dp(76), 1f
+                    ).apply {
+                        marginStart = dp(4)
+                        marginEnd = dp(4)
+                    }
+                }
+
+                if (index < stickers.size) {
+
+                    val filename = stickers[index]
+
+                    val sticker = ImageView(this).apply {
+
+                        layoutParams = FrameLayout.LayoutParams(
+                            -1, -1
+                        )
+
+                        scaleType = ImageView.ScaleType.FIT_CENTER
+
+                        setPadding(
+                            dp(8), dp(8), dp(8), dp(8)
+                        )
+
+                        background = roundedBackground(
+                            Color.parseColor("#F7F2EB"),
+                            12,
+                            Color.parseColor("#DFD1C5")
+                        )
+
+                        setImageBitmap(
+                            loadStickerBitmap(filename, dp(76))
+                        )
+
+                        contentDescription =
+                            "Sticker ${filename.substringBeforeLast(".")}"
+
+                        isClickable = true
+                        isFocusable = true
+
+                        setOnClickListener {
+                            addStickerToCanvas(filename)
+                        }
+                    }
+
+                    cell.addView(sticker)
+                }
+
+                row.addView(cell)
+            }
+
+            toolPanelContent.addView(row)
+        }
+    }
+
+    private fun addStickerToCanvas(filename: String) {
+        if (stickerLayer.width <= 0) return
+        val bitmap = loadStickerBitmap(filename, dp(320)) ?: return
+        val geometry = StickerGeometry()
+        val sticker = ImageView(this).apply {
+            setImageBitmap(bitmap)
+            scaleType = ImageView.ScaleType.FIT_CENTER
+            layoutParams = FrameLayout.LayoutParams(1, 1, Gravity.TOP or Gravity.LEFT)
+            tag = filename
+            contentDescription = "Sticker ${filename.substringBeforeLast(".")}"
+        }
+        stickerGeometry[sticker] = geometry
+        stickerLayer.addView(sticker)
+        applyStickerGeometry(sticker, geometry)
+        makeStickerDraggable(sticker)
+        selectSticker(sticker)
+        recordEditorState()
+    }
+
+    private fun applyStickerGeometry(sticker: ImageView, geometry: StickerGeometry) {
+        val paperWidth = stickerLayer.width.toFloat()
+        val paperHeight = stickerLayer.height.toFloat()
+        if (paperWidth <= 0f || paperHeight <= 0f) return
+
+        // Keep an unscaled base view, then scale its artwork around its center.
+        // A fixed base relative to the paper makes layout changes predictable.
+        val base = (paperWidth * 0.25f).roundToInt().coerceAtLeast(1)
+        val params = sticker.layoutParams as FrameLayout.LayoutParams
+        if (params.width != base || params.height != base) {
+            params.width = base
+            params.height = base
+            sticker.layoutParams = params
+        }
+        sticker.pivotX = base / 2f
+        sticker.pivotY = base / 2f
+        sticker.scaleX = geometry.size * paperWidth / base
+        sticker.scaleY = sticker.scaleX
+        sticker.rotation = geometry.rotation
+        sticker.translationX = geometry.centerX * paperWidth - base / 2f
+        sticker.translationY = geometry.centerY * paperHeight - base / 2f
+        updateStickerHandles()
+    }
+
+    private fun makeStickerDraggable(sticker: ImageView) {
+        var startRawX = 0f
+        var startRawY = 0f
+        var startCenterX = 0f
+        var startCenterY = 0f
+        sticker.isClickable = true
+        sticker.isFocusable = true
+        sticker.setOnTouchListener { view, event ->
+            val geometry = stickerGeometry[sticker] ?: return@setOnTouchListener false
+            when (event.actionMasked) {
+                MotionEvent.ACTION_DOWN -> {
+                    selectSticker(sticker)
+                    startRawX = event.rawX
+                    startRawY = event.rawY
+                    startCenterX = geometry.centerX
+                    startCenterY = geometry.centerY
+                    view.parent.requestDisallowInterceptTouchEvent(true)
+                    true
+                }
+                MotionEvent.ACTION_MOVE -> {
+                    val width = stickerLayer.width.toFloat().coerceAtLeast(1f)
+                    val height = stickerLayer.height.toFloat().coerceAtLeast(1f)
+                    geometry.centerX = (startCenterX + (event.rawX - startRawX) / width).coerceIn(0f, 1f)
+                    geometry.centerY = (startCenterY + (event.rawY - startRawY) / height).coerceIn(0f, 1f)
+                    constrainStickerGeometry(geometry)
+                    applyStickerGeometry(sticker, geometry)
+                    true
+                }
+                MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
+
+                    view.parent.requestDisallowInterceptTouchEvent(false)
+
+                    if (event.actionMasked == MotionEvent.ACTION_UP) {
+                        view.performClick()
+                    }
+
+                    recordEditorState()
+
+                    true
+                }
+                else -> false
+            }
+        }
+    }
+
+    // Keep the selection handles inside the usable workspace, not inside the paper.
+    // Artwork can overlap the paper edge; the actual paper still clips that artwork.
+    private fun constrainStickerGeometry(geometry: StickerGeometry) {
+
+        geometry.centerX = geometry.centerX.coerceIn(0f, 1f)
+
+        geometry.centerY = geometry.centerY.coerceIn(0f, 1f)
+
+        geometry.size = geometry.size.coerceIn(0.10f, 0.75f)
+    }
+
+    private inner class StickerHandleDrawable(
+        private val type: StickerHandleType,
+        private val iconColor: Int
+    ) : Drawable() {
+
+        private val paint = Paint(Paint.ANTI_ALIAS_FLAG)
+
+        override fun draw(canvas: Canvas) {
+
+            canvas.save()
+
+            canvas.translate(
+                bounds.left.toFloat(),
+                bounds.top.toFloat()
+            )
+
+            canvas.scale(
+                bounds.width() / 24f,
+                bounds.height() / 24f
+            )
+
+            paint.color = iconColor
+            paint.style = Paint.Style.STROKE
+            paint.strokeWidth = 2f
+            paint.strokeCap = Paint.Cap.ROUND
+            paint.strokeJoin = Paint.Join.ROUND
+
+            when (type) {
+
+                StickerHandleType.DELETE -> {
+
+                    canvas.drawLine(
+                        6f, 6f, 18f, 18f, paint
+                    )
+
+                    canvas.drawLine(
+                        18f, 6f, 6f, 18f, paint
+                    )
+                }
+
+                StickerHandleType.ROTATE -> {
+
+                    canvas.drawArc(
+                        4f, 4f,
+                        20f, 20f,
+                        -45f, 285f,
+                        false,
+                        paint
+                    )
+
+                    val arrow = Path().apply {
+                        moveTo(8f, 5f)
+                        lineTo(8f, 11f)
+                        lineTo(2f, 5f)
+                    }
+
+                    // Draw a clear arrowhead at the end of the arc.
+                    arrow.reset()
+                    arrow.moveTo(2f, 4f)
+                    arrow.lineTo(8f, 5.07f)
+                    arrow.lineTo(7f, 11f)
+
+                    canvas.drawPath(arrow, paint)
+                }
+
+                StickerHandleType.RESIZE -> {
+
+                    canvas.drawLine(
+                        5f, 19f, 19f, 5f, paint
+                    )
+
+                    val arrows = Path().apply {
+
+                        moveTo(5f, 12f)
+                        lineTo(5f, 19f)
+                        lineTo(12f, 19f)
+
+                        moveTo(12f, 5f)
+                        lineTo(19f, 5f)
+                        lineTo(19f, 12f)
+                    }
+
+                    canvas.drawPath(arrows, paint)
+                }
+            }
+
+            canvas.restore()
+        }
+
+        override fun getIntrinsicWidth() = dp(24)
+
+        override fun getIntrinsicHeight() = dp(24)
+
+        override fun setAlpha(alpha: Int) {
+            paint.alpha = alpha
+            invalidateSelf()
+        }
+
+        override fun setColorFilter(colorFilter: ColorFilter?) {
+            paint.colorFilter = colorFilter
+            invalidateSelf()
+        }
+
+        @Suppress("DEPRECATION")
+        override fun getOpacity() = PixelFormat.TRANSLUCENT
+    }
+
+    private fun createStickerHandle(
+        type: StickerHandleType
+    ): ImageView {
+
+        val burgundy = Color.parseColor("#943D46")
+        val ivory = Color.parseColor("#FFFCF7")
+
+        val iconColor =
+            if (type == StickerHandleType.DELETE) ivory
+            else burgundy
+
+        return ImageView(this).apply {
+
+            layoutParams = FrameLayout.LayoutParams(
+                dp(26), dp(26), Gravity.TOP or Gravity.LEFT
+            )
+
+            background = GradientDrawable().apply {
+
+                shape = GradientDrawable.OVAL
+
+                setColor(
+                    if (type == StickerHandleType.DELETE)
+                        burgundy
+                    else ivory
+                )
+
+                setStroke(dp(1), burgundy)
+            }
+
+            setPadding(dp(4), dp(4), dp(4), dp(4))
+
+            scaleType = ImageView.ScaleType.FIT_CENTER
+
+            setImageDrawable(
+                StickerHandleDrawable(type, iconColor)
+            )
+
+            elevation = dp(6).toFloat()
+
+            isClickable = true
+            isFocusable = true
+
+            contentDescription = when (type) {
+                StickerHandleType.DELETE -> "Delete sticker"
+                StickerHandleType.ROTATE -> "Rotate sticker"
+                StickerHandleType.RESIZE -> "Resize sticker"
+            }
+        }
+    }
+
+    private fun removeStickerHandles() {
+        stickerSelectionOverlay.removeAllViews()
+        stickerSelectionOutline = null
+        selectionCorners = null
+        stickerDeleteHandle = null
+        stickerRotateHandle = null
+        stickerResizeHandle = null
+    }
+
+    private fun updateStickerHandles() {
+        val sticker = selectedSticker ?: return
+        val geometry = stickerGeometry[sticker] ?: return
+        val w = stickerLayer.width.toFloat()
+        val h = stickerLayer.height.toFloat()
+        if (w <= 0f || h <= 0f || stickerSelectionOverlay.width <= 0) return
+
+        val paper = IntArray(2)
+        val overlay = IntArray(2)
+        stickerLayer.getLocationOnScreen(paper)
+        stickerSelectionOverlay.getLocationOnScreen(overlay)
+        val cx = paper[0] - overlay[0] + geometry.centerX * w
+        val cy = paper[1] - overlay[1] + geometry.centerY * h
+        val half = geometry.size * w / 2f
+        val corners = floatArrayOf(-half, -half, half, -half, half, half, -half, half)
+        val matrix = Matrix().apply {
+            setRotate(geometry.rotation)
+            postTranslate(cx, cy)
+        }
+        matrix.mapPoints(corners)
+        if (selectionCorners?.contentEquals(corners) != true) {
+            selectionCorners = corners
+            stickerSelectionOutline?.invalidate()
+        }
+
+        fun place(handle: ImageView?, x: Float, y: Float) {
+            handle ?: return
+            // TOP|LEFT children have origin (0,0) in the overlay.
+            handle.translationX = x - dp(26) / 2f
+            handle.translationY = y - dp(26) / 2f
+        }
+        place(stickerDeleteHandle, corners[0], corners[1])
+        place(stickerRotateHandle, corners[2], corners[3])
+        place(stickerResizeHandle, corners[4], corners[5])
+    }
+
+    private fun createStickerSelectionOutline(): View {
+        return object : View(this) {
+            private val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                color = Color.parseColor("#943D46")
+                style = Paint.Style.STROKE
+                strokeWidth = dp(1).toFloat()
+                pathEffect = DashPathEffect(floatArrayOf(dp(5).toFloat(), dp(3).toFloat()), 0f)
+            }
+            private val path = Path()
+            override fun onDraw(canvas: Canvas) {
+                super.onDraw(canvas)
+                val points = selectionCorners ?: return
+                path.reset()
+                path.moveTo(points[0], points[1])
+                for (i in 2..6 step 2) path.lineTo(points[i], points[i + 1])
+                path.close()
+                canvas.drawPath(path, paint)
+            }
+        }.apply {
+            isClickable = false
+            isFocusable = false
+            importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
+            layoutParams = FrameLayout.LayoutParams(-1, -1)
+        }
+    }
+
+    private fun stickerTouchVector(geometry: StickerGeometry, event: MotionEvent): Pair<Float, Float> {
+        val location = IntArray(2)
+        stickerLayer.getLocationOnScreen(location)
+        return Pair(
+            event.rawX - location[0] - geometry.centerX * stickerLayer.width,
+            event.rawY - location[1] - geometry.centerY * stickerLayer.height
+        )
+    }
+
+    private fun setupStickerRotation(handle: ImageView) {
+        var startAngle = 0f
+        var startRotation = 0f
+        var centerX = 0f
+        var centerY = 0f
+        fun angle(event: MotionEvent): Float = Math.toDegrees(
+            kotlin.math.atan2((event.rawY - centerY).toDouble(), (event.rawX - centerX).toDouble())
+        ).toFloat()
+        handle.setOnTouchListener { view, event ->
+            val sticker = selectedSticker ?: return@setOnTouchListener false
+            val geometry = stickerGeometry[sticker] ?: return@setOnTouchListener false
+            when (event.actionMasked) {
+                MotionEvent.ACTION_DOWN -> {
+                    val vector = stickerTouchVector(geometry, event)
+                    centerX = event.rawX - vector.first
+                    centerY = event.rawY - vector.second
+                    startAngle = angle(event)
+                    startRotation = geometry.rotation
+                    view.parent.requestDisallowInterceptTouchEvent(true)
+                    true
+                }
+                MotionEvent.ACTION_MOVE -> {
+                    geometry.rotation = (startRotation + angle(event) - startAngle) % 360f
+                    constrainStickerGeometry(geometry)
+                    applyStickerGeometry(sticker, geometry)
+                    true
+                }
+                MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
+
+                    view.parent.requestDisallowInterceptTouchEvent(false)
+
+                    recordEditorState()
+
+                    true
+                }
+                else -> false
+            }
+        }
+    }
+
+    private fun setupStickerResize(handle: ImageView) {
+        var startDistance = 1f
+        var startSize = 0.25f
+        var centerX = 0f
+        var centerY = 0f
+        fun distance(event: MotionEvent) = kotlin.math.hypot(event.rawX - centerX, event.rawY - centerY)
+        handle.setOnTouchListener { view, event ->
+            val sticker = selectedSticker ?: return@setOnTouchListener false
+            val geometry = stickerGeometry[sticker] ?: return@setOnTouchListener false
+            when (event.actionMasked) {
+                MotionEvent.ACTION_DOWN -> {
+                    val vector = stickerTouchVector(geometry, event)
+                    centerX = event.rawX - vector.first
+                    centerY = event.rawY - vector.second
+                    startDistance = distance(event).coerceAtLeast(1f)
+                    startSize = geometry.size
+                    view.parent.requestDisallowInterceptTouchEvent(true)
+                    true
+                }
+                MotionEvent.ACTION_MOVE -> {
+                    geometry.size = (startSize * distance(event) / startDistance).coerceIn(0.10f, 0.75f)
+                    constrainStickerGeometry(geometry)
+                    applyStickerGeometry(sticker, geometry)
+                    true
+                }
+                MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
+
+                    view.parent.requestDisallowInterceptTouchEvent(false)
+
+                    recordEditorState()
+
+                    true
+                }
+                else -> false
+            }
+        }
+    }
+
+    private fun selectSticker(sticker: ImageView?) {
+        if (selectedSticker === sticker) return
+        removeStickerHandles()
+        selectedSticker = sticker
+        if (sticker == null) return
+        stickerSelectionOutline = createStickerSelectionOutline().also {
+            stickerSelectionOverlay.addView(it)
+        }
+        stickerDeleteHandle = createStickerHandle(StickerHandleType.DELETE).apply {
+            setOnClickListener {
+                val target = selectedSticker ?: return@setOnClickListener
+                selectSticker(null)
+                stickerGeometry.remove(target)
+                stickerLayer.removeView(target)
+                recordEditorState()
+            }
+        }
+        stickerRotateHandle = createStickerHandle(StickerHandleType.ROTATE).apply {
+            setupStickerRotation(this)
+        }
+        stickerResizeHandle = createStickerHandle(StickerHandleType.RESIZE).apply {
+            setupStickerResize(this)
+        }
+        listOfNotNull(stickerDeleteHandle, stickerRotateHandle, stickerResizeHandle).forEach {
+            stickerSelectionOverlay.addView(it)
+        }
+        updateStickerHandles()
+    }
+
     // TEMPLATE GALLERY
 
     private fun isImageFile(filename: String): Boolean {
@@ -2012,14 +3006,25 @@ class StationeryEditorActivity : AppCompatActivity() {
                     ?.toList()
                     .orEmpty()
 
+            val categoryOrder = listOf(
+                "gradient",
+                "ruffle",
+                "coquette",
+                "plaid",
+                "midnight",
+                "sweetheart",
+                "scrapbook"
+            )
+
             val folders = entries
                 .filterNot { isImageFile(it) }
                 .sortedWith(
-                    compareBy<String> {
-                        if (it.equals("gradient", true)) {
-                            0
-                        } else {
-                            1
+                    compareBy<String> { folder ->
+                        categoryOrder.indexOf(
+                            folder.lowercase(Locale.ROOT)
+                        ).let { index ->
+                            if (index == -1) Int.MAX_VALUE
+                            else index
                         }
                     }.thenBy { it }
                 )
@@ -2144,7 +3149,10 @@ class StationeryEditorActivity : AppCompatActivity() {
             screenWidth -
                     rootLayout.paddingLeft -
                     rootLayout.paddingRight -
-                    dp(24) -
+                    toolPanelContent.paddingLeft -
+                    toolPanelContent.paddingRight -
+                    customizationPanel.paddingLeft -
+                    customizationPanel.paddingRight -
                     dp(16)
 
         return (availableWidth / 3)
@@ -2175,33 +3183,61 @@ class StationeryEditorActivity : AppCompatActivity() {
     private fun addBlankTemplateOption() {
 
         val card = FrameLayout(this).apply {
-
-            layoutParams =
-                LinearLayout.LayoutParams(
-                    -1, dp(38)
-                ).apply {
-                    bottomMargin = dp(8)
-                }
+            layoutParams = LinearLayout.LayoutParams(
+                -1, dp(44)
+            ).apply {
+                bottomMargin = dp(10)
+            }
 
             isClickable = true
             isFocusable = true
-
             contentDescription = "Blank stationery"
         }
 
-        val label = TextView(this).apply {
+        val row = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
 
-            text = "Blank Stationery"
-            textSize = 13f
-            gravity = Gravity.CENTER
+            setPadding(dp(12), 0, dp(12), 0)
 
-            setTextColor(brown)
-
-            layoutParams =
-                FrameLayout.LayoutParams(-1, -1)
+            layoutParams = FrameLayout.LayoutParams(-1, -1)
         }
 
-        card.addView(label)
+        // Small blank paper preview
+
+        val paperPreview = View(this).apply {
+            background = roundedBackground(
+                Color.WHITE,
+                3,
+                Color.parseColor("#D8C8BE")
+            )
+
+            layoutParams = LinearLayout.LayoutParams(
+                dp(22), dp(26)
+            )
+        }
+
+        val label = TextView(this).apply {
+            text = "Blank stationery"
+            textSize = 13f
+            setTextColor(espresso)
+
+            typeface = Typeface.create(
+                "sans-serif-medium",
+                Typeface.NORMAL
+            )
+
+            layoutParams = LinearLayout.LayoutParams(
+                0, -2, 1f
+            ).apply {
+                marginStart = dp(12)
+            }
+        }
+
+        row.addView(paperPreview)
+        row.addView(label)
+
+        card.addView(row)
 
         card.setOnClickListener {
             applyBlankTemplate()
@@ -2217,18 +3253,23 @@ class StationeryEditorActivity : AppCompatActivity() {
         val heading = TextView(this).apply {
 
             text = name
-            textSize = 14f
+            textSize = 15f
 
-            setTextColor(brown)
-            setTypeface(typeface, Typeface.BOLD)
+            setTextColor(espresso)
 
-            layoutParams =
-                LinearLayout.LayoutParams(
-                    -1, -2
-                ).apply {
-                    topMargin = dp(8)
-                    bottomMargin = dp(8)
-                }
+            typeface = Typeface.create(
+                "serif",
+                Typeface.BOLD
+            )
+
+            includeFontPadding = false
+
+            layoutParams = LinearLayout.LayoutParams(
+                -1, -2
+            ).apply {
+                topMargin = dp(12)
+                bottomMargin = dp(10)
+            }
         }
 
         toolPanelContent.addView(heading)
@@ -2370,6 +3411,7 @@ class StationeryEditorActivity : AppCompatActivity() {
     private fun updateTemplateSelection() {
 
         val active = selectedTemplate ?: "__blank__"
+        val burgundy = Color.parseColor("#943D46")
 
         templateCards.forEach { (path, card) ->
 
@@ -2379,19 +3421,20 @@ class StationeryEditorActivity : AppCompatActivity() {
 
             card.background = GradientDrawable().apply {
 
-                cornerRadius = dp(8).toFloat()
+                cornerRadius = dp(12).toFloat()
 
                 setColor(
-                    if (path == "__blank__") {
-                        Color.WHITE
-                    } else {
-                        Color.TRANSPARENT
+                    when {
+                        selected -> Color.parseColor("#EBDCDD")
+                        path == "__blank__" -> Color.parseColor("#FFFCF7")
+                        else -> Color.TRANSPARENT
                     }
                 )
 
                 setStroke(
-                    dp(if (selected) 3 else 1),
-                    if (selected) brown else taupe
+                    dp(if (selected) 2 else 1),
+                    if (selected) burgundy
+                    else Color.parseColor("#DFD1C5")
                 )
             }
         }
@@ -2454,15 +3497,7 @@ class StationeryEditorActivity : AppCompatActivity() {
         colorSwatches.clear()
 
         addColorTargetButtons()
-
-        addCategoryHeading(
-            if (selectedColorTarget == ColorTarget.PAPER) {
-                "Paper Color"
-            } else {
-                "Text Color"
-            }
-        )
-
+        addColorPaletteHeader()
         addColorPalette()
 
         if (
@@ -2472,53 +3507,144 @@ class StationeryEditorActivity : AppCompatActivity() {
             addTintOpacityControl()
         }
 
-        addResetColorButton()
         updateColorSwatchSelection()
+    }
+
+    private fun addColorPaletteHeader() {
+
+        val row = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+
+            layoutParams = LinearLayout.LayoutParams(
+                -1, dp(48)
+            )
+        }
+
+        val label = TextView(this).apply {
+            text = "Color palette"
+            textSize = 13f
+            setTextColor(brown)
+
+            typeface = Typeface.create(
+                "sans-serif-medium",
+                Typeface.NORMAL
+            )
+
+            layoutParams = LinearLayout.LayoutParams(
+                0, -2, 1f
+            )
+        }
+
+        val resetButton = TextView(this).apply {
+            text = "↺  Reset"
+            textSize = 12f
+            setTextColor(Color.parseColor("#943D46"))
+
+            gravity = Gravity.CENTER
+
+            layoutParams = LinearLayout.LayoutParams(
+                dp(72), dp(48)
+            )
+
+            isClickable = true
+            isFocusable = true
+            contentDescription = "Reset selected color"
+
+            setOnClickListener {
+                resetSelectedColor()
+            }
+        }
+
+        val hexLabel = TextView(this).apply {
+            textSize = 11f
+            setTextColor(Color.parseColor("#927B6C"))
+            gravity = Gravity.CENTER_VERTICAL
+
+            layoutParams = LinearLayout.LayoutParams(
+                -2, -1
+            ).apply {
+                marginEnd = dp(8)
+            }
+        }
+
+        colorHexLabel = hexLabel
+
+        row.addView(label)
+        row.addView(hexLabel)
+        row.addView(resetButton)
+
+        toolPanelContent.addView(row)
     }
 
     private fun addColorTargetButtons() {
 
+        val burgundy = Color.parseColor("#943D46")
+        val inactiveColor = Color.parseColor("#927B6C")
+
         val row = LinearLayout(this).apply {
 
             orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
 
-            layoutParams =
-                LinearLayout.LayoutParams(
-                    -1, -2
-                ).apply {
-                    bottomMargin = dp(4)
-                }
+            background = roundedBackground(
+                Color.parseColor("#F0E8DF"),
+                14
+            )
+
+            setPadding(dp(4), dp(4), dp(4), dp(4))
+
+            layoutParams = LinearLayout.LayoutParams(
+                -1, dp(48)
+            ).apply {
+                bottomMargin = dp(10)
+            }
         }
 
         listOf(
-            ColorTarget.PAPER to "Paper Color",
-            ColorTarget.TEXT to "Text Color"
+            ColorTarget.PAPER to "Paper",
+            ColorTarget.TEXT to "Text"
         ).forEach { (target, label) ->
+
+            val active = selectedColorTarget == target
 
             val button = Button(this).apply {
 
                 text = label
-                textSize = 12f
+                textSize = 13f
                 isAllCaps = false
+                isSelected = active
 
-                layoutParams =
-                    LinearLayout.LayoutParams(
-                        0, dp(44), 1f
-                    ).apply {
-                        marginStart = dp(4)
-                        marginEnd = dp(4)
-                    }
+                gravity = Gravity.CENTER
 
-                setTextColor(espresso)
+                typeface = Typeface.create(
+                    "sans-serif-medium",
+                    Typeface.NORMAL
+                )
 
-                backgroundTintList =
-                    ColorStateList.valueOf(
-                        if (selectedColorTarget == target) {
-                            taupe
-                        } else {
-                            paperWhite
-                        }
-                    )
+                layoutParams = LinearLayout.LayoutParams(
+                    0, -1, 1f
+                )
+
+                minWidth = 0
+                minimumWidth = 0
+                minHeight = 0
+                minimumHeight = 0
+
+                setPadding(0, 0, 0, 0)
+
+                backgroundTintList = null
+                stateListAnimator = null
+
+                background = roundedBackground(
+                    if (active) Color.parseColor("#FFFCF7")
+                    else Color.TRANSPARENT,
+                    10
+                )
+
+                setTextColor(
+                    if (active) burgundy else inactiveColor
+                )
 
                 setOnClickListener {
                     selectedColorTarget = target
@@ -2659,14 +3785,14 @@ class StationeryEditorActivity : AppCompatActivity() {
             colorSwatches.clear()
 
             val columns =
-                (availableWidth / dp(44))
-                    .coerceIn(1, 12)
+                (availableWidth / dp(38))
+                    .coerceIn(1, 8)
 
             val cellWidth =
                 availableWidth / columns
 
             val swatchSize = minOf(
-                dp(44),
+                dp(34),
                 (cellWidth - dp(6)).coerceAtLeast(1)
             )
 
@@ -2839,6 +3965,17 @@ class StationeryEditorActivity : AppCompatActivity() {
 
         val activeColor = getActiveColor()
 
+        val displayColor = activeColor ?: when (selectedColorTarget) {
+            ColorTarget.PAPER -> Color.WHITE
+            ColorTarget.TEXT -> espresso
+        }
+
+        colorHexLabel?.text = String.format(
+            Locale.ROOT,
+            "#%06X",
+            displayColor and 0xFFFFFF
+        )
+
         colorSwatches.forEach { (color, swatch) ->
 
             val selected = color == activeColor
@@ -2853,12 +3990,11 @@ class StationeryEditorActivity : AppCompatActivity() {
                     setColor(color)
 
                     setStroke(
-                        dp(if (selected) 3 else 1),
-
+                        dp(if (selected) 2 else 1),
                         if (selected) {
-                            brown
+                            Color.parseColor("#943D46")
                         } else {
-                            Color.parseColor("#BBAEA4")
+                            Color.parseColor("#DFD1C5")
                         }
                     )
                 }
@@ -2905,12 +4041,40 @@ class StationeryEditorActivity : AppCompatActivity() {
             orientation = LinearLayout.VERTICAL
 
             setPadding(
-                dp(16), dp(8),
-                dp(16), dp(16)
+                dp(20), dp(20),
+                dp(20), dp(20)
+            )
+
+            background = roundedBackground(
+                Color.parseColor("#FFFCF7"),
+                26,
+                Color.parseColor("#DFD1C5")
             )
 
             isFocusableInTouchMode = true
         }
+
+        val title = TextView(this).apply {
+            text = "Custom Color"
+            textSize = 25f
+            setTextColor(espresso)
+
+            typeface = Typeface.create(
+                "serif",
+                Typeface.BOLD
+            )
+
+            gravity = Gravity.CENTER
+            includeFontPadding = false
+
+            layoutParams = LinearLayout.LayoutParams(
+                -1, -2
+            ).apply {
+                bottomMargin = dp(16)
+            }
+        }
+
+        container.addView(title)
 
         val preview = View(this)
 
@@ -2918,7 +4082,25 @@ class StationeryEditorActivity : AppCompatActivity() {
 
             hint = "#RRGGBB"
             setSingleLine(true)
-            textSize = 16f
+            textSize = 15f
+
+            setTextColor(espresso)
+            setHintTextColor(Color.parseColor("#927B6C"))
+
+            typeface = Typeface.create(
+                "sans-serif",
+                Typeface.NORMAL
+            )
+
+            backgroundTintList = null
+
+            background = roundedBackground(
+                Color.parseColor("#F7F2EB"),
+                12,
+                Color.parseColor("#DFD1C5")
+            )
+
+            setPadding(dp(14), dp(12), dp(14), dp(12))
 
             contentDescription = "HEX color code"
         }
@@ -3284,46 +4466,131 @@ class StationeryEditorActivity : AppCompatActivity() {
 
         refresh(true)
 
+// CUSTOM ACTION BUTTONS
+
+        val buttonRow = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.END
+
+            layoutParams = LinearLayout.LayoutParams(
+                -1, -2
+            ).apply {
+                topMargin = dp(20)
+            }
+        }
+
+        val cancelButton = Button(this).apply {
+            text = "Cancel"
+            textSize = 13f
+            isAllCaps = false
+
+            setTextColor(Color.parseColor("#943D46"))
+
+            backgroundTintList = null
+            stateListAnimator = null
+
+            background = roundedBackground(
+                Color.parseColor("#FFFCF7"),
+                12,
+                Color.parseColor("#943D46")
+            )
+
+            minWidth = 0
+            minimumWidth = 0
+
+            layoutParams = LinearLayout.LayoutParams(
+                dp(84), dp(48)
+            ).apply {
+                marginEnd = dp(8)
+            }
+        }
+
+        val applyButton = Button(this).apply {
+            text = "Apply"
+            textSize = 13f
+            isAllCaps = false
+
+            setTextColor(Color.parseColor("#FFF7EF"))
+
+            backgroundTintList = null
+            stateListAnimator = null
+
+            background = roundedBackground(
+                Color.parseColor("#943D46"),
+                12
+            )
+
+            minWidth = 0
+            minimumWidth = 0
+
+            layoutParams = LinearLayout.LayoutParams(
+                dp(84), dp(48)
+            )
+        }
+
+        buttonRow.addView(cancelButton)
+        buttonRow.addView(applyButton)
+
+        container.addView(buttonRow)
+
+// CREATE CUSTOM DIALOG
+
         val scroll = ScrollView(this).apply {
+            isVerticalScrollBarEnabled = false
             addView(container)
         }
 
         val dialog = AlertDialog.Builder(this)
-            .setTitle("Custom Color")
             .setView(scroll)
-            .setNegativeButton("Cancel", null)
-            .setPositiveButton("Apply", null)
             .create()
 
-        dialog.setOnShowListener {
-
-            dialog.getButton(
-                AlertDialog.BUTTON_POSITIVE
-            ).setOnClickListener {
-
-                val color = parseHex()
-
-                if (color == null) {
-
-                    hex.error =
-                        "Enter a valid six-digit HEX color."
-
-                } else {
-
-                    applySelectedColor(color)
-                    dialog.dismiss()
-                }
-            }
+        cancelButton.setOnClickListener {
+            dialog.dismiss()
         }
 
-        dialog.window?.setSoftInputMode(
-            android.view.WindowManager.LayoutParams
-                .SOFT_INPUT_STATE_ALWAYS_HIDDEN
-        )
+        applyButton.setOnClickListener {
+
+            val color = parseHex()
+
+            if (color == null) {
+                hex.error = "Enter a valid six-digit HEX color."
+            } else {
+                applySelectedColor(color)
+                dialog.dismiss()
+            }
+        }
 
         container.requestFocus()
 
         dialog.show()
+
+        dialog.window?.apply {
+
+            setBackgroundDrawable(
+                ColorDrawable(Color.TRANSPARENT)
+            )
+
+            setLayout(
+                minOf(
+                    resources.displayMetrics.widthPixels - dp(40),
+                    dp(380)
+                ),
+                android.view.WindowManager.LayoutParams.WRAP_CONTENT
+            )
+
+            addFlags(
+                android.view.WindowManager.LayoutParams.FLAG_DIM_BEHIND
+            )
+
+            attributes = attributes.apply {
+                dimAmount = 0.45f
+            }
+
+            setSoftInputMode(
+                android.view.WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE or
+                        android.view.WindowManager.LayoutParams.SOFT_INPUT_STATE_ALWAYS_HIDDEN
+            )
+        }
     }
 
     // PAPER TINT OPACITY
@@ -3353,10 +4620,13 @@ class StationeryEditorActivity : AppCompatActivity() {
             contentDescription = "Paper tint opacity"
 
             progressTintList =
-                ColorStateList.valueOf(brown)
+                ColorStateList.valueOf(Color.parseColor("#943D46"))
 
             thumbTintList =
-                ColorStateList.valueOf(brown)
+                ColorStateList.valueOf(Color.parseColor("#943D46"))
+
+            progressBackgroundTintList =
+                ColorStateList.valueOf(Color.parseColor("#DFD1C5"))
 
             layoutParams =
                 LinearLayout.LayoutParams(
@@ -3545,7 +4815,7 @@ class StationeryEditorActivity : AppCompatActivity() {
             button.includeFontPadding = false
 
             button.setTextColor(
-                if (active) espresso else brown
+                if (active) Color.parseColor("#943D46") else brown
             )
 
             button.typeface = Typeface.create(
@@ -3615,7 +4885,7 @@ class StationeryEditorActivity : AppCompatActivity() {
             if (selected) {
 
                 paint.style = Paint.Style.FILL
-                paint.color = brown
+                paint.color = Color.parseColor("#EBDCDD")
                 paint.alpha = drawableAlpha
 
                 canvas.drawRoundRect(
@@ -3632,7 +4902,7 @@ class StationeryEditorActivity : AppCompatActivity() {
             canvas.translate(12f, 4f)
 
             paint.color =
-                if (selected) Color.WHITE else brown
+                if (selected) Color.parseColor("#943D46") else brown
 
             paint.alpha = drawableAlpha
 
