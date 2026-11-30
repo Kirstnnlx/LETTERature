@@ -63,6 +63,65 @@ LETTERature aims to make digital communication more expressive while demonstrati
 
 <br>
 
+
+<br>
+
+<div align="center">
+
+<h3>✦ 𝐀 𝐆𝐋𝐈𝐌𝐏𝐒𝐄 𝐈𝐍𝐓𝐎 𝐋𝐄𝐓𝐓𝐄𝐑𝐚𝐭𝐮𝐫𝐞 ✦</h3>
+
+<i>A peek into a little world of letters, creativity, and memories.</i>
+
+<br>
+
+<table>
+<tr>
+<td align="center" width="33%">
+<img src="docs/images/screenshots/home.jpg" width="230"/>
+<br><b>Home</b>
+<br><sub>Where every letter begins</sub>
+</td>
+<td align="center" width="33%">
+<img src="docs/images/screenshots/writing-desk.jpg" width="230"/>
+<br><b>Writing Desk</b>
+<br><sub>Turn your thoughts into keepsakes</sub>
+</td>
+<td align="center" width="33%">
+<img src="docs/images/screenshots/bluetooth-radar.jpg" width="230"/>
+<br><b>Bluetooth Radar</b>
+<br><sub>Find a connection beyond the internet</sub>
+</td>
+</tr>
+<tr>
+<td align="center" width="33%">
+<img src="docs/images/screenshots/letter-sent.jpg" width="230"/>
+<br><b>Letter Sent</b>
+<br><sub>Little words, safely delivered</sub>
+</td>
+<td align="center" width="33%">
+<img src="docs/images/screenshots/envelope-opening.jpg" width="230"/>
+<br><b>Envelope Opening</b>
+<br><sub>A little magic with every unfolding</sub>
+</td>
+<td align="center" width="33%">
+<img src="docs/images/screenshots/letter-view.jpg" width="230"/>
+<br><b>Letter View</b>
+<br><sub>Every little detail, worth remembering</sub>
+</td>
+</tr>
+</table>
+
+<br>
+
+<b>And beyond these pages, there is more to discover...</b>
+
+<kbd>💌 The rest is yours to unfold.</kbd>
+
+</div>
+
+<br>
+
+
 <div align="center">
 
 <h3>✦ ⋆ ˚｡ 𝐓𝐇𝐄 𝐒𝐓𝐀𝐂𝐊 𝐁𝐄𝐇𝐈𝐍𝐃 𝐈𝐓 ˚｡ ⋆ ✦</h3>
@@ -160,9 +219,9 @@ LETTERature aims to make digital communication more expressive while demonstrati
    ```bash
    git clone https://github.com/Kirstnnlx/LETTERature.git
    ```
-   
+
    Open the cloned `LETTERature` folder in Android Studio.
-2. Check out `team-dev` and allow Gradle to synchronize.
+2. Check out `master` and allow Gradle to synchronize.
 3. Connect an Android device and run the `app` configuration. Repeat for the second device using the same version of the app.
 4. Grant the required Bluetooth permissions, discover and connect the devices, then compose and send a letter.
 
