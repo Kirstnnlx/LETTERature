@@ -63,6 +63,27 @@ LETTERature aims to make digital communication more expressive while demonstrati
 
 <br>
 
+<div align="center">
+
+<h3>𝐒𝐘𝐒𝐓𝐄𝐌 𝐀𝐑𝐂𝐇𝐈𝐓𝐄𝐂𝐓𝐔𝐑𝐄</h3>
+
+<i>How LETTERature brings two devices together, one letter at a time.</i>
+
+</div>
+
+```mermaid
+flowchart LR
+    A(["📱 Android Device A"]) --> UIA["LETTERature App<br/>Kotlin · XML"]
+    B(["📱 Android Device B"]) --> UIB["LETTERature App<br/>Kotlin · XML"]
+
+    UIA <--> BTA["Bluetooth Communication<br/>Discovery · RFCOMM"]
+    UIB <--> BTB["Bluetooth Communication<br/>Discovery · RFCOMM"]
+
+    BTA <-->|"Bluetooth Classic<br/>JSON-Encoded Letter Data"| BTB
+
+    UIA <-->|"Save · Retrieve Letters"| DA[("Room + SQLite<br/>Local Database A")]
+    UIB <-->|"Save · Retrieve Letters"| DB[("Room + SQLite<br/>Local Database B")]
+```
 
 <br>
 
@@ -236,5 +257,3 @@ LETTERature aims to make digital communication more expressive while demonstrati
 <sub>2026 · An academic Android development project</sub>
 
 </div>
-
-
